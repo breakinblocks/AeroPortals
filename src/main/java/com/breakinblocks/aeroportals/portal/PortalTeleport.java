@@ -141,7 +141,7 @@ public final class PortalTeleport {
         PortalRect dstRect = resolved.rect();
 
         Vec3 dstPortalCenter = dstRect.centerWorld();
-        Vec3 dstWorld = pushClearOfPortalPlane(sub, srcWorld, dstRect, dstPortalCenter.add(subOffsetFromPortal));
+        Vec3 dstWorld = pushClearOfPortalPlane(srcLevel, sub, srcWorld, srcRect, dstRect, dstPortalCenter.add(subOffsetFromPortal));
 
         AeroPortals.LOGGER.debug("[AeroPortals] nether teleport: src dim={} subPos={} portalCenter={} -> dst dim={} portalCenter={} subPos={} (ratio={}, axis={} {}x{}, generated={})",
                 srcLevel.dimension().location(), srcWorld, srcPortalCenter,
@@ -185,7 +185,7 @@ public final class PortalTeleport {
             return null;
         }
         PortalRect dstRect = resolved.rect();
-        Vec3 dstWorld = pushClearOfPortalPlane(sub, srcWorld, dstRect, dstRect.centerWorld().add(subOffsetFromPortal));
+        Vec3 dstWorld = pushClearOfPortalPlane(srcLevel, sub, srcWorld, null, dstRect, dstRect.centerWorld().add(subOffsetFromPortal));
 
         AeroPortals.LOGGER.debug("[AeroPortals] onboard jump: src dim={} subPos={} portalWorldCenter={} -> dst dim={} portalCenter={} subPos={} (ratio={}, generated={})",
                 srcLevel.dimension().location(), srcWorld, srcPortalCenter,
@@ -264,7 +264,7 @@ public final class PortalTeleport {
         }
         PortalRect dstRect = resolved.rect();
         Vec3 dstPortalCenter = dstRect.centerWorld();
-        Vec3 dstWorld = pushClearOfPortalPlane(sub, srcWorld, dstRect, dstPortalCenter.add(subOffsetFromPortal));
+        Vec3 dstWorld = pushClearOfPortalPlane(srcLevel, sub, srcWorld, srcRect, dstRect, dstPortalCenter.add(subOffsetFromPortal));
 
         AeroPortals.LOGGER.debug("[AeroPortals] aether teleport: src dim={} subPos={} portalCenter={} -> dst dim={} portalCenter={} subPos={} (ratio={}, axis={} {}x{}, generated={})",
                 srcLevel.dimension().location(), srcWorld, srcPortalCenter,
@@ -361,7 +361,7 @@ public final class PortalTeleport {
         }
         PortalRect dstRect = resolved.rect();
         Vec3 dstPortalCenter = dstRect.centerWorld();
-        Vec3 dstWorld = pushClearOfPortalPlane(sub, srcWorld, dstRect, dstPortalCenter.add(subOffsetFromPortal));
+        Vec3 dstWorld = pushClearOfPortalPlane(srcLevel, sub, srcWorld, srcRect, dstRect, dstPortalCenter.add(subOffsetFromPortal));
 
         AeroPortals.LOGGER.debug("[AeroPortals] {} teleport: src dim={} subPos={} portalCenter={} -> dst dim={} portalCenter={} subPos={} (ratio={}, axis={} {}x{}, generated={})",
                 label, srcLevel.dimension().location(), srcWorld, srcPortalCenter,
@@ -580,7 +580,7 @@ public final class PortalTeleport {
 
         Vec3 srcWorld = subWorldPos(sub.logicalPose());
         Vec3 subOffsetFromPortal = srcWorld.subtract(srcRect.centerWorld());
-        Vec3 dstWorld = pushClearOfPortalPlane(sub, srcWorld, dstRect,
+        Vec3 dstWorld = pushClearOfPortalPlane(srcLevel, sub, srcWorld, srcRect, dstRect,
                 clampToWorldBorder(dstLevel, dstRect.centerWorld().add(subOffsetFromPortal)));
 
         AeroPortals.LOGGER.debug("[AeroPortals] ender gateway teleport: src dim={} subPos={} portalCenter={} -> dst dim={} portalCenter={} subPos={}",
@@ -625,7 +625,31 @@ public final class PortalTeleport {
 
     private static final double PORTAL_EXIT_CLEARANCE = 1.5;
 
-    private static Vec3 pushClearOfPortalPlane(ServerSubLevel sub, Vec3 srcWorld, PortalRect dstRect, Vec3 dstWorld) {
+    private static final double EXIT_DIRECTION_MIN_SPEED = 0.05;
+
+    private static Vec3 portalNormal(PortalRect rect) {
+        return rect.axis() == Direction.Axis.X ? new Vec3(0.0, 0.0, 1.0) : new Vec3(1.0, 0.0, 0.0);
+    }
+
+    static double exitSide(ServerLevel srcLevel, ServerSubLevel sub, PortalRect srcRect, PortalRect dstRect) {
+        if (srcRect == null) return 0.0;
+        Vec3 dstNormal = portalNormal(dstRect);
+        ServerSubLevelContainer container = SubLevelContainer.getContainer(srcLevel);
+        if (container != null) {
+            Vector3d velocity = container.physicsSystem().getPipeline().getLinearVelocity(sub, new Vector3d());
+            double along = velocity.x * dstNormal.x + velocity.z * dstNormal.z;
+            if (Math.abs(along) >= EXIT_DIRECTION_MIN_SPEED) return Math.signum(along);
+        }
+        Vec3 srcNormal = portalNormal(srcRect);
+        Vec3 toPortal = srcRect.centerWorld().subtract(AabbUtil.worldAabb(sub).getCenter());
+        Vec3 approach = srcNormal.scale(toPortal.dot(srcNormal));
+        double along = approach.dot(dstNormal);
+        if (Math.abs(along) < 1.0e-6) return 0.0;
+        return Math.signum(along);
+    }
+
+    private static Vec3 pushClearOfPortalPlane(ServerLevel srcLevel, ServerSubLevel sub, Vec3 srcWorld,
+                                               PortalRect srcRect, PortalRect dstRect, Vec3 dstWorld) {
         AABB aabb = AabbUtil.worldAabb(sub);
         boolean normalIsZ = dstRect.axis() == Direction.Axis.X;
         Vec3 dstPortalCenter = dstRect.centerWorld();
@@ -633,7 +657,8 @@ public final class PortalTeleport {
         double subCoord = normalIsZ ? dstWorld.z : dstWorld.x;
         double offMin = (normalIsZ ? aabb.minZ : aabb.minX) - (normalIsZ ? srcWorld.z : srcWorld.x);
         double offMax = (normalIsZ ? aabb.maxZ : aabb.maxX) - (normalIsZ ? srcWorld.z : srcWorld.x);
-        double sign = Math.signum(subCoord - plane);
+        double sign = exitSide(srcLevel, sub, srcRect, dstRect);
+        if (sign == 0) sign = Math.signum(subCoord - plane);
         if (sign == 0) sign = 1;
 
         double adjusted;
@@ -1139,7 +1164,11 @@ public final class PortalTeleport {
         Vec3 srcWorld = subWorldPos(sub.logicalPose());
         AABB srcAabb = AabbUtil.worldAabb(sub);
         double subHeight = srcAabb.getYsize();
-        double maxBottom = dstLevel.getMaxBuildHeight() - subHeight - 1;
+        double ceiling = dstLevel.getMaxBuildHeight();
+        if (dstLevel.dimensionType().hasCeiling()) {
+            ceiling = Math.min(ceiling, dstLevel.getMinBuildHeight() + dstLevel.dimensionType().logicalHeight());
+        }
+        double maxBottom = ceiling - subHeight - 1;
 
         Vec3 candidate = dstWorld;
         for (int i = 0; i < MAX_RAISE_ATTEMPTS; i++) {

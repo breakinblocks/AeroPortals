@@ -53,4 +53,65 @@ public class LandingRegressionGameTests {
         helper.succeed();
     }
 
+    private static void assertArrivesPastPortal(GameTestHelper helper, ServerSubLevel sub, int portalOffsetZ) {
+        BlockPos ship = helper.absolutePos(new BlockPos(7, 4, 7));
+        PortalRect rect = new PortalRect(new BlockPos(ship.getX() - 1, ship.getY() - 1, ship.getZ() + portalOffsetZ),
+                Direction.Axis.X, 2, 3);
+        PortalDestination destination = PortalTeleport.resolveNether(helper.getLevel(), sub, rect);
+        helper.assertTrue(destination != null && destination.construction() != null,
+                "Nether destination was not resolved with a generated portal");
+        double plane = destination.construction().rect().centerWorld().z;
+        Vec3 src = new Vec3(sub.logicalPose().position().x(), sub.logicalPose().position().y(), sub.logicalPose().position().z());
+        var arrival = AabbUtil.worldAabb(sub).move(destination.subWorldPos().subtract(src));
+        if (portalOffsetZ < 0) {
+            helper.assertTrue(arrival.maxZ < plane,
+                    "Ship flying north arrived on the south side of the portal (maxZ=" + arrival.maxZ + ", plane=" + plane + ")");
+        } else {
+            helper.assertTrue(arrival.minZ > plane,
+                    "Ship flying south arrived on the north side of the portal (minZ=" + arrival.minZ + ", plane=" + plane + ")");
+        }
+    }
+
+    @GameTest(batch="review_exit_side", template="empty")
+    public static void shipArrivesOnFarSideOfNetherPortal(GameTestHelper helper) {
+        ServerSubLevel sub = ship(helper);
+        int oldRadius = AeroPortalsConfig.DEST_PORTAL_SEARCH_RADIUS.get();
+        AeroPortalsConfig.DEST_PORTAL_SEARCH_RADIUS.set(0);
+        try {
+            assertArrivesPastPortal(helper, sub, -3);
+            assertArrivesPastPortal(helper, sub, 3);
+        } finally {
+            AeroPortalsConfig.DEST_PORTAL_SEARCH_RADIUS.set(oldRadius);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(batch="review_nether_roof", template="empty")
+    public static void blockedNetherLandingIsNotRaisedAboveRoof(GameTestHelper helper) {
+        ServerSubLevel sub = ship(helper);
+        ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
+        helper.assertTrue(nether != null, "Nether not loaded");
+        int x = 13000;
+        int z = 13000;
+        int roof = nether.getMinBuildHeight() + nether.dimensionType().logicalHeight() - 1;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
+                for (int y = 100; y <= roof + 6; y++) {
+                    cursor.set(x + dx, y, z + dz);
+                    BlockState state = y < roof ? Blocks.NETHERRACK.defaultBlockState()
+                            : y == roof ? Blocks.BEDROCK.defaultBlockState() : Blocks.AIR.defaultBlockState();
+                    nether.setBlock(cursor, state, 3);
+                }
+            }
+        }
+        Vec3 landing = new Vec3(x + 0.5, 110.5, z + 0.5);
+        Vec3 raised = PortalTeleport.raiseLandingUntilClear(nether, sub, landing);
+        Vec3 src = new Vec3(sub.logicalPose().position().x(), sub.logicalPose().position().y(), sub.logicalPose().position().z());
+        double top = AabbUtil.worldAabb(sub).move(raised.subtract(src)).maxY;
+        helper.assertTrue(top <= roof,
+                "Blocked Nether landing was raised to y=" + raised.y + ", putting the ship above the bedrock roof");
+        helper.succeed();
+    }
+
 }
