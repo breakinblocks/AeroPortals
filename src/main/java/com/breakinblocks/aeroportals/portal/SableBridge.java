@@ -435,7 +435,7 @@ public final class SableBridge {
 
     private static void applyNbtFixers(CompoundTag plotTag, NbtFixContext context) {
         if (!AeroPortalsApi.hasNbtFixers()) return;
-        if (!context.moved() && !context.dimensionChanged()) return;
+        if (!context.moved() && !context.dimensionChanged() && context.worldTranslation().equals(Vec3.ZERO)) return;
         int visited = 0;
         CompoundTag chunks = plotTag.getCompound("chunks");
         for (String key : chunks.getAllKeys()) {

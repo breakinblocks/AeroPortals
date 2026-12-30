@@ -27,12 +27,14 @@ import dev.ryanhcode.sable.api.physics.PhysicsPipeline;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
+import dev.ryanhcode.sable.network.packets.tcp.ClientboundFreezePlayerPacket;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -80,6 +82,7 @@ public final class PortalTeleport {
     private static final int VANILLA_PORTAL_COOLDOWN_OVERRIDE = 300;
     private static final double MAX_RIDER_OFFSET_SQR = 1024.0 * 1024.0;
     private static final double RIDER_REACQUIRE_MARGIN = 1.0;
+    private static final double RIDER_HOLD_LIFT = 0.05;
     private static final int MAX_TWILIGHT_POOL_BLOCKS = 4096;
 
 
@@ -887,6 +890,7 @@ public final class PortalTeleport {
                 p.setDeltaMovement(Vec3.ZERO);
                 p.hurtMarked = true;
                 p.fallDistance = 0.0f;
+                holdUntilShipLoads(p, newSub);
                 AeroPortals.LOGGER.debug("[AeroPortals] moved rider {} -> {} yaw={} pitch={}",
                         p.getGameProfile().getName(), worldFinal, yaw, rb.pitch());
             }
@@ -905,6 +909,14 @@ public final class PortalTeleport {
                 contextLabel, moved.size(), plans.size());
         TeleportJournal.completeGroup(server, results.keySet(), srcLevel, dstLevel);
         return moved.size() == plans.size() && !moved.isEmpty();
+    }
+
+    private static void holdUntilShipLoads(ServerPlayer player, ServerSubLevel sub) {
+        if (player.isSpectator() || player.isFallFlying() || player.getAbilities().flying) return;
+        if (!player.connection.hasChannel(ClientboundFreezePlayerPacket.TYPE)) return;
+        Vector3d deckSpot = sub.logicalPose().transformPositionInverse(
+                new Vector3d(player.getX(), player.getY() + RIDER_HOLD_LIFT, player.getZ()));
+        player.connection.send(new ClientboundCustomPayloadPacket(new ClientboundFreezePlayerPacket(sub.getUniqueId(), deckSpot)));
     }
 
     private record PendingMove(ServerSubLevel sub, Vec3 srcPos, Vec3 dstPos) {}
