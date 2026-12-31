@@ -14,7 +14,7 @@ Sail your [Create: Aeronautics](https://www.curseforge.com/minecraft/mc-mods/cre
 
 - **End portals** Sail onto a vanilla End portal or Irregular Implements' artificial End portal and the ship lands at the vanilla End spawn point. The 5x5 obsidian spawn pad is rebuilt if missing. Travelling back from the End drops you near world spawn.
 
-- **Portal Controllers** Build a Portal Controller into your ship and jump to any Portal Beacon you have placed, in the same dimension or another one. It runs on Create rotation and fuel such as ender pearls. Heavy ships also need Field Coils. JEI and Ponder show how to build it. Pack makers can change the costs, fuels, looks, sounds and required items: see `docs/PORTAL_CONTROLLERS.md`.
+- **Portal Controllers** Build a Portal Controller into your ship and jump the whole ship to any Portal Beacon you can use, in the same dimension or another one. No portal frame needed. See [Portal Controllers](#portal-controllers).
 
 - **Onboard portal jump drives** (off by default; enable `onboard_portal_jumps` in the server config). Build a nether portal into your ship and light it mid-flight: after a short countdown the whole ship jumps to the other dimension, portal and all. A matching portal is linked or built beside your arrival unless `onboard_generate_destination_portal` is disabled; then the jump uses scaled coordinates and a clear landing spot. Failed jumps tell nearby riders and retry while the portal stays lit. Break or extinguish the portal to abort, and re-light it after a successful jump to charge again.
 
@@ -47,6 +47,50 @@ Sail your [Create: Aeronautics](https://www.curseforge.com/minecraft/mc-mods/cre
 - **Dimension stacking** (when [Stackable Planar Dimensions](https://www.curseforge.com/minecraft/mc-mods/stackable-planar-dimensions) or [Forgiving World](https://www.curseforge.com/minecraft/mc-mods/forgiving-world) is installed). Fly your airship down through the floor or up past the ceiling of a stacked dimension and the whole ship crosses into the adjoining dimension with everyone aboard, using the stack layout, heights, and coordinate scaling from that mod's config.
 
 - **AE2 spatial storage** (when [Applied Energistics 2](https://www.curseforge.com/minecraft/mc-mods/applied-energistics-2) is installed). Park your airship inside a Spatial IO Port capture area and it travels into the spatial storage cell with the rest of the region, then comes back out wherever the cell is deployed. The whole ship must fit inside the pylon area or it is left behind; docked or roped-together ships travel as a group and must all fit. While stored, the ship is held in stasis (no gravity inside the storage dimension) and resumes normal flight when deployed.
+
+## Portal Controllers
+
+A Portal Controller is a warp drive you build into your airship. It opens a portal that sweeps over the ship and brings you out at a Portal Beacon.
+
+### Building one
+
+1. Place a Portal Controller on your ship with 8 Portal Casings around it, making a flat 3x3. Leave the 3x3 layer above it empty.
+2. Place a Portal Beacon where you want to arrive. Give it a name, and set it to public or private. Only you can travel to your private beacons.
+3. Feed the controller rotation and fuel through any of the casings.
+4. Right-click the controller, pick a beacon, and press Charge. When it is ready, press Jump. A redstone pulse also launches a ship that is ready.
+
+JEI shows the recipes, fuels and structure, and there are Ponder scenes when Create is installed.
+
+| Block | What it does |
+|---|---|
+| Dimensional Portal Controller | Travels within the dimension it is in |
+| Interdimensional Portal Controller | Travels to other dimensions, and within one as well |
+| Portal Casing | The 8 blocks around a controller. Rotation, fuel, fluids and FE go in through them |
+| Portal Beacon | Marks a place a controller can travel to |
+| Field Coil | Lets the controller move a heavier ship. Put them anywhere on the ship that has the controller |
+
+### What a trip costs
+
+Controllers need Create rotation (at least 32 RPM) and fuel by default. Without Create, they only need fuel. Heavier ships, longer trips and changing dimension all cost more. The controller screen shows what the trip needs before you leave.
+
+| Fuel | Units |
+|---|---|
+| Chorus Fruit | 20 |
+| Ender Pearl | 100 |
+| Eye of Ender | 150 |
+| Dragon's Breath | 250 |
+| Nether Star | 5000 |
+| Antimatter Pellet (Mekanism) | 10000 |
+
+A controller can move 2000 mass by itself, and each Field Coil adds 1000. Docked and roped ships count towards the weight.
+
+Cancelling a jump, or finding the arrival spot blocked, costs nothing. Losing rotation, a casing or a needed Field Coil during the countdown stops the jump and uses a quarter of its fuel.
+
+Prefer less movement on screen? The client config has options for reduced motion, camera shake, flashes, particles, the tunnel sound and the view through portals.
+
+### For pack makers
+
+Rotation, fuel and FE can each be turned on or off, for each controller. Datapacks can add fuels, make a dimension need an item in the controller, and choose the look and sounds of each trip. See `docs/PORTAL_CONTROLLERS.md`, and `docs/KUBEJS.md` for scripts.
 
 ## Who comes with you
 
@@ -112,6 +156,8 @@ Brings the airship with that id to where you are standing. Use it when a ship ha
 
 ### Requirements
 
+AeroPortals adds blocks and items, so the server and every player need it installed, in the same version.
+
 | Mod | Range | Required? |
 |---|---|---|
 | Minecraft | 1.21.1 | yes |
@@ -150,9 +196,26 @@ If an optional mod isn't installed, that integration is simply inactive: no erro
 | `teleport.onboard_jump_delay_ticks` | `100` | Charge time before an onboard jump. |
 | `teleport.clear_destination_blocks` | `false` | Destroy breakable landing obstructions after the ship group successfully loads. |
 | `teleport.clear_velocity_on_arrival` | `false` | If `true`, ships arrive from a teleport standing still. By default they keep their momentum. |
+| `teleport.match_player_portal_size` | `true` | When a player walks through a portal and a new one is built on the other side, make it the same size as the one they entered. |
 | `safety.catch_falling_ships` | `true` | Catch an airship that falls out of the bottom of a dimension and set it down safely. Without this the physics engine destroys the ship and everything on board once it is far enough below the world, with no drops. |
 | `safety.catch_ships_below_floor` | `64` | How far below the bottom of a dimension a ship has to fall before it is caught. |
 | `travel_methods.disabled` | `[]` | Ways of travelling AeroPortals should leave alone. See [Turning travel methods off](#turning-travel-methods-off). |
+| `warp_drive.dimensional.*` | | Settings for the Dimensional Portal Controller. |
+| `warp_drive.interdimensional.*` | | Settings for the Interdimensional Portal Controller. |
+| `warp_drive.destination_view.*` | | Whether portals show the real place on the other side, and how much server time and bandwidth that may use. |
+
+The controller settings that change the most for players:
+
+| Key, under each controller | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | Turn this controller off completely. |
+| `rotation.enabled` | `true` | Need Create rotation to charge. Ignored when Create is not installed. |
+| `fuel.enabled` | `true` | Need fuel for each trip. |
+| `fe.enabled` | `false` | Need FE for each trip. |
+| `coils.enabled` | `true` | Limit how heavy a ship can be without Field Coils. |
+| `failure_mode` | `FIZZLE` | What happens when a jump fails during the countdown: `NONE` costs nothing, `FIZZLE` uses a quarter of the fuel, `EXPLODE` also sets off an explosion at the controller. |
+| `max_distance` | `0` | Longest trip in blocks. `0` means no limit. |
+| `blocked_dimensions` | `[]` | Dimensions this controller cannot travel to. |
 
 ### Turning travel methods off
 
@@ -179,6 +242,7 @@ Every way of travelling has an id, and listing an id in `travel_methods.disabled
 | `telepastries` | TelePastries cakes |
 | `ae2_spatial` | AE2 spatial storage capture and deploy |
 | `dimension_stack` | Flying through the floor or ceiling of a stacked dimension |
+| `warp_drive` | Portal Controllers |
 | `kubejs` | Every portal added by a KubeJS script |
 
 Portals added by other mods or by a single KubeJS script can be listed by their own id too. Run `/aeroportals methods` in game to see every id on your server and whether it is on.
@@ -192,8 +256,9 @@ Unreadable entries or missing compatibility mods leave the recovery data intact 
 
 ## Known limitations
 
-- **Docking links have to be re-made by hand.** Docked ships travel together and stay in formation, and the connectors, springs, winches and swivel plates keep track of what they were attached to, but the magnetic lock itself is not re-engaged for you: re-dock once you arrive. Ropes do come through the trip attached (see below).
-- **Portals from mods we haven't covered aren't recognized on their own.** Mystcraft and friends do nothing by default. The supported travel methods today are vanilla nether and end portals, Aether, Ars Nouveau, Draconic Evolution, Deeper and Darker, Deep Waters, Twilight Forest, Create: Teleporters, Create: Ender Gateway, TelePastries cakes, Tropicraft pina coladas, AE2 spatial storage, and dimension stacking (Stackable Planar Dimensions / Forgiving World). Anything else needs teaching: a pack can add a portal with a KubeJS script and a mod can add one through the API, both without waiting on us. See `docs/KUBEJS.md` and `docs/API.md`, or open an issue and we will look at adding it.
+- **Docks need re-docking after a change of dimension.** Docked ships travel together and stay in formation, and the connectors, springs, winches and swivel plates keep track of what they were attached to. After a trip within the same dimension the docks lock again by themselves. After a trip to another dimension you have to re-dock by hand. Ropes stay attached either way.
+- **Roped ships have to be loaded.** If the ship on the other end of a rope isn't loaded, an ordinary portal can leave it behind. A Portal Controller refuses to jump instead, and tells you why.
+- **Portals from mods we haven't covered aren't recognized on their own.** Mystcraft and friends do nothing by default. Besides Portal Controllers, the supported travel methods today are vanilla nether and end portals, Aether, Ars Nouveau, Draconic Evolution, Deeper and Darker, Deep Waters, Twilight Forest, Create: Teleporters, Create: Ender Gateway, TelePastries cakes, Tropicraft pina coladas, AE2 spatial storage, and dimension stacking (Stackable Planar Dimensions / Forgiving World). Anything else needs teaching: a pack can add a portal with a KubeJS script and a mod can add one through the API, both without waiting on us. See `docs/KUBEJS.md` and `docs/API.md`, or open an issue and we will look at adding it.
 - **Speed slightly drops per teleport.** Each portal trip costs about 10% of your velocity (Sable's reload setting). Tune `sub_level_velocity_retained_on_load` in Sable's config if you want full preservation.
 
 ## Want support for another portal or dimension?
@@ -201,6 +266,8 @@ Unreadable entries or missing compatibility mods leave the recovery data intact 
 Open an issue on the [GitHub issue tracker](https://github.com/breakinblocks/AeroPortals/issues). We're open to adding support for additional portal mods and custom dimensions: just let us know which mod you'd like to see and we'll take a look.
 
 ## For mod developers
+
+The full API, with Maven coordinates, is in `docs/API.md`.
 
 AeroPortals fires `SubLevelTransferEvent` on the NeoForge event bus after each teleport, with the new SubLevel, source/destination dimensions, and translation vector. Useful if your mod tracks cross-SubLevel positions (e.g. docking pairs, partner references) that need updating after a move.
 
