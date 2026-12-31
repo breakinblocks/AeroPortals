@@ -30,6 +30,10 @@ sourceSets {
 		compileClasspath += main.output + main.compileClasspath
 		runtimeClasspath += main.output + main.runtimeClasspath
 	}
+	prototype {
+		compileClasspath += main.output + main.compileClasspath
+		runtimeClasspath += main.output + main.runtimeClasspath
+	}
 }
 
 neoForge {
@@ -219,6 +223,13 @@ tasks.withType(JavaCompile).configureEach {
 
 tasks.withType(Jar).configureEach {
 	from('LICENSE.md')
+}
+
+tasks.register('prototypeJar', Jar) {
+	archiveClassifier = 'prototype'
+	destinationDirectory = layout.buildDirectory.dir('prototype')
+	from sourceSets.main.output
+	from sourceSets.prototype.output
 }
 
 tasks.register('copyGameTestStructures', Copy) {

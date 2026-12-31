@@ -1,0 +1,16 @@
+{
+  "vertex": "aeroportals:proto_view",
+  "fragment": "aeroportals:proto_view",
+  "samplers": [ { "name": "Atlas" } ],
+  "uniforms": [
+    { "name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1] },
+    { "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1] },
+    { "name": "Eye", "type": "float", "count": 3, "values": [0,0,0] },
+    { "name": "ClipPoint", "type": "float", "count": 3, "values": [0,0,0] },
+    { "name": "ClipNormal", "type": "float", "count": 3, "values": [1,0,0] },
+    { "name": "FogTint", "type": "float", "count": 3, "values": [0,0,0] },
+    { "name": "Lighting", "type": "float", "count": 2, "values": [1,0] },
+    { "name": "FogRange", "type": "float", "count": 2, "values": [30,72] },
+    { "name": "Cutoff", "type": "float", "count": 1, "values": [0.5] }
+  ]
+}
