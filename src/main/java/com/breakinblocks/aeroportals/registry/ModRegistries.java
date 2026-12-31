@@ -33,6 +33,7 @@ public final class ModRegistries {
         DeferredItem<?> dimensional = ITEMS.registerSimpleBlockItem(ModBlocks.DIMENSIONAL_CORE);
         DeferredItem<?> interdimensional = ITEMS.registerSimpleBlockItem(ModBlocks.INTERDIMENSIONAL_CORE);
         DeferredItem<?> casing = ITEMS.registerSimpleBlockItem(ModBlocks.CASING);
+        DeferredItem<?> coil = ITEMS.registerSimpleBlockItem(ModBlocks.FIELD_COIL);
         DeferredItem<?> beacon = ITEMS.registerSimpleBlockItem(ModBlocks.BEACON);
         TABS.register("main", () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.aeroportals"))
@@ -41,6 +42,7 @@ public final class ModRegistries {
                     output.accept(dimensional.get());
                     output.accept(interdimensional.get());
                     output.accept(casing.get());
+                    output.accept(coil.get());
                     output.accept(beacon.get());
                 }).build());
 

@@ -230,7 +230,7 @@ public final class GroupTransferGameTests {
         }
     }
 
-    private static boolean connectRope(ServerLevel level, BlockPos from, BlockPos to) {
+    static boolean connectRope(ServerLevel level, BlockPos from, BlockPos to) {
         try {
             Class<?> type = Class.forName("dev.simulated_team.simulated.content.blocks.rope.RopeStrandHolderBehavior");
             Object behaviourType = type.getField("TYPE").get(null);

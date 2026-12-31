@@ -93,6 +93,22 @@ public class WarpDrivePartBlock extends Block implements WarpPart, BlockSubLevel
     }
 
     @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbour, BlockPos from, boolean movedByPiston) {
+        super.neighborChanged(state, level, pos, neighbour, from, movedByPiston);
+        WarpStructure.neighbourChanged(level, pos, state);
+    }
+
+    @Override
+    protected boolean hasAnalogOutputSignal(BlockState state) {
+        return true;
+    }
+
+    @Override
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+        return WarpStructure.comparatorSignal(level, pos, state);
+    }
+
+    @Override
     protected BlockState rotate(BlockState state, Rotation rotation) {
         return WarpPart.rotate(state, rotation);
     }

@@ -6,12 +6,14 @@ import com.breakinblocks.aeroportals.portal.PortalTeleport;
 import com.breakinblocks.aeroportals.portal.TransferResult;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -21,6 +23,7 @@ import java.util.UUID;
 public final class WarpJumps {
     private static final String LABEL = "warp_drive";
     private static final Set<WarpDrive> QUEUED = new LinkedHashSet<>();
+    private static final List<Runnable> BLASTS = new ArrayList<>();
 
     private static UUID movingShip;
     private static BlockPos movingCore;
@@ -29,6 +32,10 @@ public final class WarpJumps {
 
     static void queue(WarpDrive drive) {
         QUEUED.add(drive);
+    }
+
+    static void explode(ServerLevel level, Vec3 centre, float power) {
+        BLASTS.add(() -> level.explode(null, centre.x, centre.y, centre.z, power, Level.ExplosionInteraction.BLOCK));
     }
 
     static boolean isMoving() {
@@ -62,6 +69,11 @@ public final class WarpJumps {
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
+        if (!BLASTS.isEmpty()) {
+            List<Runnable> blasts = List.copyOf(BLASTS);
+            BLASTS.clear();
+            blasts.forEach(Runnable::run);
+        }
         if (QUEUED.isEmpty()) return;
         List<WarpDrive> due = List.copyOf(QUEUED);
         QUEUED.clear();
@@ -70,6 +82,7 @@ public final class WarpJumps {
 
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
+        BLASTS.clear();
         QUEUED.clear();
     }
 }

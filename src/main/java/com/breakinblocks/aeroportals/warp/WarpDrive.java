@@ -1,6 +1,7 @@
 package com.breakinblocks.aeroportals.warp;
 
 import com.breakinblocks.aeroportals.AeroPortals;
+import com.breakinblocks.aeroportals.client.WarpSoundPlayer;
 import com.breakinblocks.aeroportals.config.WarpDriveConfig;
 import com.breakinblocks.aeroportals.portal.PortalTeleport;
 import com.breakinblocks.aeroportals.portal.TransferResult;
@@ -10,9 +11,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -31,7 +34,9 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public final class WarpDrive {
@@ -42,6 +47,10 @@ public final class WarpDrive {
     private static final String TAG = "WarpDrive";
     private static final int CHECK_INTERVAL = 20;
     private static final int HOLD_INTERVAL = 40;
+    private static final int HOLD_VIEW_WHEN_READY = 1200;
+    private static final double FIZZLE_SHARE = 0.25;
+    private static final int COILS_SHOWN = 64;
+    private static final int COILS_COOL = 80;
     private static final double REFERENCE_RPM = 64.0;
 
     public enum State {
@@ -56,7 +65,11 @@ public final class WarpDrive {
         }
     }
 
-    private record Pending(ResourceKey<Level> fromDimension, Vec3 from, ResourceKey<Level> toDimension, Vec3 to, int fuel, int energy) {}
+    private record Toll(int slot, DimensionArtifacts.Use use, int amount) {
+        static final Toll NONE = new Toll(-1, DimensionArtifacts.Use.KEEP, 0);
+    }
+
+    private record Pending(ResourceKey<Level> fromDimension, Vec3 from, ResourceKey<Level> toDimension, Vec3 to, int fuel, int energy, Toll toll) {}
 
     private final BlockEntity owner;
     private final WarpCoreHolder holder;
@@ -98,13 +111,15 @@ public final class WarpDrive {
     private UUID target;
     private UUID pilot;
     private ItemStack display = ItemStack.EMPTY;
-    private double mass;
+    private double stress;
+    private WarpSounds.Cue chargeCue;
     private Pending pending;
     private Component notice;
     private boolean arrivalLoaded;
     private Vec3 arrival;
     private BlockPos arrivalBlocker;
     private int clock;
+    private int readySince;
 
     private float spin;
     private float lastSpin;
@@ -113,6 +128,14 @@ public final class WarpDrive {
     private float lastLift;
 
     private int ticksWithoutRotation;
+    private boolean powered;
+    private int signal;
+    private int countdownCoils;
+    private long countdownFuel;
+    private double countdownLoad;
+    private List<BlockPos> coils = List.of();
+    private float heat;
+    private float lastHeat;
 
     public WarpDrive(BlockEntity owner, WarpCoreHolder holder, WarpTier tier) {
         this.owner = owner;
@@ -160,6 +183,22 @@ public final class WarpDrive {
         return this.fuelSlots;
     }
 
+    public List<BlockPos> coils() {
+        return this.coils;
+    }
+
+    public int signal() {
+        return switch (this.state) {
+            case CHARGING -> 1 + (int) (this.progress * 13);
+            case READY, COUNTDOWN -> 15;
+            default -> 0;
+        };
+    }
+
+    public WarpSounds.Cue chargeCue() {
+        return this.chargeCue;
+    }
+
     public BlockEntity owner() {
         return this.owner;
     }
@@ -183,9 +222,7 @@ public final class WarpDrive {
     }
 
     public double stressPerRpm() {
-        if (!this.state.active() || !needsRotation()) return 0;
-        WarpDriveConfig config = this.tier.config();
-        return config.baseStress.get() + config.stressPerThousandMass.get() * this.mass / 1000.0;
+        return this.state.active() && needsRotation() ? this.stress : 0;
     }
 
     public void tick() {
@@ -212,13 +249,56 @@ public final class WarpDrive {
             }
             default -> {}
         }
+        if (signal() != this.signal) {
+            this.signal = signal();
+            WarpStructure.updateComparators(level, this.owner.getBlockPos());
+        }
+    }
+
+    void onRedstone() {
+        boolean now = WarpStructure.hasSignal(this.owner.getLevel(), this.owner.getBlockPos());
+        if (now == this.powered) return;
+        this.powered = now;
+        this.owner.setChanged();
+        if (now && this.state == State.READY) jump();
     }
 
     private WarpTrip.Plan plan() {
         return WarpTrip.plan(level(), this.owner.getBlockPos(), this.tier, this.target, this.pilot);
     }
 
+    private static Component overweight(WarpTrip trip) {
+        return Component.translatable("message.aeroportals.drive.too_heavy", Math.round(trip.mass()), Math.round(trip.massLimit()));
+    }
+
+    private Optional<DimensionArtifacts.Choice> artifactFor(WarpTrip trip) {
+        return DimensionArtifacts.choose(trip.artifacts(), this.artifacts, this.tier.config().artifactSlots.get());
+    }
+
+    private boolean lacksArtifact(WarpTrip trip) {
+        return !trip.artifacts().isEmpty() && artifactFor(trip).isEmpty();
+    }
+
+    private static Component artifactNames(WarpTrip trip) {
+        List<Component> names = new ArrayList<>();
+        for (DimensionArtifacts.Rule rule : trip.artifacts()) {
+            ItemStack[] items = rule.artifact().getItems();
+            if (items.length > 0 && names.stream().noneMatch(items[0].getHoverName()::equals)) names.add(items[0].getHoverName());
+        }
+        return ComponentUtils.formatList(names, Component.translatable("gui.aeroportals.drive.or"));
+    }
+
+    private void showArtifact(WarpTrip trip) {
+        this.display = trip.artifacts().isEmpty() ? new ItemStack(this.tier.config().displayItem())
+                : artifactFor(trip).map(choice -> this.artifacts.getStackInSlot(choice.slot()).copy()).orElse(ItemStack.EMPTY);
+    }
+
     private Component shortage(WarpTrip trip) {
+        if (trip.tooHeavy()) return overweight(trip);
+        if (lacksArtifact(trip)) {
+            return Component.translatable("message.aeroportals.drive.need_artifact", artifactNames(trip),
+                    WarpTrip.dimensionName(trip.destination().dimension()));
+        }
         if (this.fuel < trip.fuel()) return Component.translatable("message.aeroportals.drive.need_fuel", this.fuel, trip.fuel());
         if (this.energy < trip.energy()) return Component.translatable("message.aeroportals.drive.need_energy", this.energy, trip.energy());
         return null;
@@ -231,8 +311,17 @@ public final class WarpDrive {
                 stop(plan.problem());
                 return;
             }
-            updateMass(plan.trip());
-            if (this.clock % HOLD_INTERVAL == 0) plan.trip().holdArrivalChunks();
+            if (plan.trip().tooHeavy()) {
+                stop(overweight(plan.trip()));
+                return;
+            }
+            updateStress(plan.trip());
+            showArtifact(plan.trip());
+            showCoils(plan.trip());
+            if (this.clock % HOLD_INTERVAL == 0) {
+                if (this.state == State.CHARGING || this.clock - this.readySince < HOLD_VIEW_WHEN_READY) holdArrival(plan.trip());
+                else plan.trip().holdArrivalChunks();
+            }
             checkArrival(plan.trip());
             this.holder.syncDrive();
         }
@@ -244,6 +333,8 @@ public final class WarpDrive {
         }
         if (this.progress >= 1.0 && this.arrival != null) {
             setState(State.READY);
+            this.readySince = this.clock;
+            play(plan().trip(), WarpSounds.Phase.READY);
             tellRiders(Component.translatable("message.aeroportals.drive.ready"));
         }
     }
@@ -251,7 +342,7 @@ public final class WarpDrive {
     private void tickCountdown() {
         this.ticksWithoutRotation = hasRotation() ? 0 : this.ticksWithoutRotation + 1;
         if (this.ticksWithoutRotation > ROTATION_GRACE) {
-            backToReady(Component.translatable("message.aeroportals.drive.lost_power"));
+            fail(Component.translatable("message.aeroportals.drive.lost_power"));
             return;
         }
         if (this.timer % 20 == 0 && this.timer > 0) {
@@ -260,10 +351,29 @@ public final class WarpDrive {
                 backToReady(plan.problem());
                 return;
             }
-            plan.trip().holdArrivalChunks();
+            if (stoppedByWeight(plan.trip())) return;
+            holdArrival(plan.trip());
+            play(plan.trip(), WarpSounds.Phase.COUNTDOWN);
             tellRiders(Component.translatable("message.aeroportals.drive.countdown", this.timer / 20));
         }
         if (this.timer-- <= 0) WarpJumps.queue(this);
+    }
+
+    private boolean stoppedByWeight(WarpTrip trip) {
+        if (!trip.tooHeavy()) return false;
+        if (trip.coils().size() < this.countdownCoils) fail(Component.translatable("message.aeroportals.drive.lost_coil"));
+        else backToReady(overweight(trip));
+        return true;
+    }
+
+    private void showCoils(WarpTrip trip) {
+        BlockPos core = this.owner.getBlockPos();
+        this.coils = trip.coils().stream().limit(COILS_SHOWN).map(coil -> coil.subtract(core)).toList();
+    }
+
+    private static void holdArrival(WarpTrip trip) {
+        trip.holdArrivalChunks();
+        WarpEffects.holdViewChunks(trip);
     }
 
     private void checkArrival(WarpTrip trip) {
@@ -273,16 +383,21 @@ public final class WarpDrive {
         this.arrivalBlocker = found.blocker();
     }
 
-    private void updateMass(WarpTrip trip) {
-        double now = WarpTrip.mass(trip.group());
-        if (Math.abs(now - this.mass) < 0.5) return;
-        this.mass = now;
+    private void updateStress(WarpTrip trip) {
+        if (Math.abs(trip.stress() - this.stress) < 0.01) return;
+        this.stress = trip.stress();
         this.holder.rotationDemandChanged();
+    }
+
+    private void play(WarpTrip trip, WarpSounds.Phase phase) {
+        if (trip == null) return;
+        Vec3 at = trip.ship().logicalPose().transformPosition(this.owner.getBlockPos().getBottomCenter().add(0, 1, 0));
+        WarpEffects.play(trip.source(), at, trip.look().sounds(), phase);
     }
 
     public void select(ServerPlayer player, UUID beacon) {
         if (this.state.active()) return;
-        WarpBeacons.Beacon found = WarpBeacons.get(player.server).find(beacon);
+        WarpBeacons.Beacon found = WarpTrip.findTarget(level(), this.tier, beacon);
         if (found == null || !found.usableBy(player.getUUID())) return;
         this.target = beacon;
         this.pilot = player.getUUID();
@@ -305,9 +420,11 @@ public final class WarpDrive {
         this.arrival = null;
         this.arrivalBlocker = null;
         this.arrivalLoaded = false;
-        this.mass = WarpTrip.mass(plan.trip().group());
-        this.display = new ItemStack(this.tier.config().displayItem());
-        plan.trip().holdArrivalChunks();
+        this.stress = plan.trip().stress();
+        this.chargeCue = WarpSounds.find(plan.trip().look().sounds(), WarpSounds.Phase.CHARGE_LOOP).orElse(null);
+        showArtifact(plan.trip());
+        showCoils(plan.trip());
+        holdArrival(plan.trip());
         setState(State.CHARGING);
     }
 
@@ -332,7 +449,15 @@ public final class WarpDrive {
         if (problem != null) return;
         this.timer = this.tier.config().countdownTicks.get();
         this.ticksWithoutRotation = 0;
+        this.countdownCoils = plan.trip().coils().size();
+        this.countdownFuel = plan.trip().fuel();
+        this.countdownLoad = plan.trip().load();
+        showArtifact(plan.trip());
         setState(State.COUNTDOWN);
+        if (this.arrival != null) {
+            WarpTrip trip = plan.trip();
+            WarpEffects.begin(trip, this.arrival, this.owner.getBlockState().getValue(WarpCoreBlock.FACING), this.timer, trip.look());
+        }
     }
 
     public void cancel() {
@@ -348,6 +473,7 @@ public final class WarpDrive {
             return;
         }
         WarpTrip trip = plan.trip();
+        if (stoppedByWeight(trip)) return;
         Component shortage = shortage(trip);
         if (shortage != null) {
             backToReady(shortage);
@@ -360,7 +486,8 @@ public final class WarpDrive {
         }
         var pose = trip.ship().logicalPose().position();
         this.pending = new Pending(trip.source().dimension(), new Vec3(pose.x(), pose.y(), pose.z()),
-                trip.destination().dimension(), this.arrival, (int) trip.fuel(), (int) trip.energy());
+                trip.destination().dimension(), this.arrival, (int) trip.fuel(), (int) trip.energy(),
+                artifactFor(trip).map(choice -> new Toll(choice.slot(), choice.rule().use(), choice.rule().amount())).orElse(Toll.NONE));
         this.state = State.READY;
         this.owner.setChanged();
         WarpJumps.move(this, trip, this.arrival);
@@ -368,7 +495,10 @@ public final class WarpDrive {
 
     void finishJump(TransferResult result) {
         if (result.moved()) {
+            Vec3 arrivedAt = this.pending.to();
             pay();
+            ServerSubLevel ship = WarpTrip.shipAt(level(), this.owner.getBlockPos());
+            if (ship != null) WarpEffects.arrive(ship.getUniqueId(), arrivedAt);
             return;
         }
         this.pending = null;
@@ -386,11 +516,23 @@ public final class WarpDrive {
     private void pay() {
         this.fuel = Math.max(0, this.fuel - this.pending.fuel());
         this.energy = Math.max(0, this.energy - this.pending.energy());
+        payArtifact(this.pending.toll());
         this.pending = null;
         this.progress = 0;
         this.notice = null;
         this.timer = this.tier.config().cooldownTicks.get();
         setState(this.timer > 0 ? State.COOLDOWN : State.IDLE);
+    }
+
+    private void payArtifact(Toll toll) {
+        if (toll.slot() < 0 || toll.slot() >= this.artifacts.getSlots()) return;
+        ItemStack stack = this.artifacts.getStackInSlot(toll.slot()).copy();
+        switch (toll.use()) {
+            case DAMAGE -> stack.hurtAndBreak(toll.amount(), level(), null, item -> {});
+            case CONSUME -> stack.shrink(1);
+            default -> {}
+        }
+        this.artifacts.setStackInSlot(toll.slot(), stack);
     }
 
     private void settleByLocation() {
@@ -412,13 +554,54 @@ public final class WarpDrive {
         }
     }
 
+    private void closePortal() {
+        ServerSubLevel ship = WarpTrip.shipAt(level(), this.owner.getBlockPos());
+        if (ship != null) WarpEffects.cancel(ship.getUniqueId());
+    }
+
     private void backToReady(Component reason) {
+        closePortal();
         this.notice = reason;
         setState(State.READY);
         tellRiders(reason.copy().withStyle(ChatFormatting.RED));
     }
 
+    private void fail(Component reason) {
+        if (this.tier.config().failureMode.get() == WarpDriveConfig.FailureMode.NONE) {
+            backToReady(reason);
+            return;
+        }
+        play(plan().trip(), WarpSounds.Phase.FIZZLE);
+        closePortal();
+        payForFailure();
+        this.notice = reason;
+        this.progress = 0;
+        this.timer = this.tier.config().cooldownTicks.get();
+        tellRiders(reason.copy().withStyle(ChatFormatting.RED));
+        setState(this.timer > 0 ? State.COOLDOWN : State.IDLE);
+    }
+
+    private void payForFailure() {
+        this.fuel = Math.max(0, this.fuel - (int) Math.ceil(this.countdownFuel * FIZZLE_SHARE));
+        if (this.tier.config().failureMode.get() != WarpDriveConfig.FailureMode.EXPLODE) return;
+        ServerLevel level = level();
+        ServerSubLevel ship = WarpTrip.shipAt(level, this.owner.getBlockPos());
+        if (ship == null) return;
+        Vec3 centre = ship.logicalPose().transformPosition(this.owner.getBlockPos().getBottomCenter().add(0, 2.5, 0));
+        WarpJumps.explode(level, centre, (float) Math.min(12.0, 2.0 + 1.5 * Math.sqrt(this.countdownLoad)));
+    }
+
+    void onBroken() {
+        if (this.state != State.COUNTDOWN) return;
+        closePortal();
+        if (this.tier.config().failureMode.get() != WarpDriveConfig.FailureMode.NONE) payForFailure();
+        tellRiders(Component.translatable("message.aeroportals.drive.broken").withStyle(ChatFormatting.RED));
+        this.state = State.IDLE;
+        this.progress = 0;
+    }
+
     private void stop(Component reason) {
+        if (this.state == State.COUNTDOWN) closePortal();
         this.notice = reason;
         if (reason != null) tellRiders(reason.copy().withStyle(ChatFormatting.RED));
         this.progress = 0;
@@ -426,12 +609,16 @@ public final class WarpDrive {
     }
 
     void onUnformed() {
-        if (this.state.active()) stop(Component.translatable("message.aeroportals.drive.broken"));
+        Component broken = Component.translatable("message.aeroportals.drive.broken");
+        if (this.state == State.COUNTDOWN && this.tier.config().failureMode.get() != WarpDriveConfig.FailureMode.NONE) fail(broken);
+        else if (this.state.active()) stop(broken);
     }
 
     private void setState(State next) {
         this.state = next;
         if (!next.active()) this.display = ItemStack.EMPTY;
+        if (next == State.IDLE) this.coils = List.of();
+        if (!next.active()) this.chargeCue = null;
         this.owner.setChanged();
         BlockState block = this.owner.getBlockState();
         if (this.owner.getLevel() instanceof ServerLevel level && block.getValue(WarpCoreBlock.FORMED)
@@ -483,10 +670,17 @@ public final class WarpDrive {
             rows.add(new DriveStatus.Row(Component.translatable("gui.aeroportals.drive.rotation",
                     Math.round(Math.abs(this.holder.rotationSpeed())), Math.round(config.minRpm.get())), hasRotation()));
         }
-        if (config.fuelEnabled.get() && trip != null) {
+        if (config.coilsEnabled.get() && trip != null) {
+            rows.add(new DriveStatus.Row(Component.translatable("gui.aeroportals.drive.mass",
+                    Math.round(trip.mass()), Math.round(trip.massLimit()), trip.coils().size()), !trip.tooHeavy()));
+        }
+        if (trip != null && !trip.artifacts().isEmpty()) {
+            rows.add(new DriveStatus.Row(Component.translatable("gui.aeroportals.drive.artifact", artifactNames(trip)), !lacksArtifact(trip)));
+        }
+        if (trip != null && (config.fuelEnabled.get() || trip.fuel() > 0)) {
             rows.add(new DriveStatus.Row(Component.translatable("gui.aeroportals.drive.fuel_cost", trip.fuel()), this.fuel >= trip.fuel()));
         }
-        if (config.feEnabled.get() && trip != null) {
+        if (trip != null && (config.feEnabled.get() || trip.energy() > 0)) {
             rows.add(new DriveStatus.Row(Component.translatable("gui.aeroportals.drive.energy_cost", trip.energy()), this.energy >= trip.energy()));
         }
         if (this.state == State.CHARGING || this.state == State.READY) {
@@ -495,8 +689,14 @@ public final class WarpDrive {
         return new DriveStatus(this.state, (float) this.progress, this.timer,
                 this.fuel, config.fuelEnabled.get() ? config.fuelCapacity.get() : -1,
                 this.energy, config.feEnabled.get() ? config.feCapacity.get() : -1,
-                config.artifactSlots.get(), java.util.Optional.ofNullable(this.target), java.util.Optional.ofNullable(this.notice),
-                rows, WarpBeacons.get(viewer.server).usableBy(viewer.getUUID()));
+                config.artifactSlots.get(), Optional.ofNullable(this.target), Optional.ofNullable(this.notice),
+                rows, destinations(viewer));
+    }
+
+    private List<WarpBeacons.Beacon> destinations(ServerPlayer viewer) {
+        List<WarpBeacons.Beacon> all = new ArrayList<>(WarpBeacons.get(viewer.server).usableBy(viewer.getUUID()));
+        all.addAll(WarpTrip.unmarkedDestinations(level(), this.tier));
+        return all;
     }
 
     private Component arrivalStatus() {
@@ -537,9 +737,16 @@ public final class WarpDrive {
         CompoundTag tag = new CompoundTag();
         tag.putString("state", this.state.name());
         tag.putDouble("progress", this.progress);
-        tag.putDouble("mass", this.mass);
+        tag.putDouble("stress", this.stress);
+        if (this.chargeCue != null) {
+            WarpSounds.Cue.CODEC.encodeStart(NbtOps.INSTANCE, this.chargeCue).ifSuccess(cue -> tag.put("charge_sound", cue));
+        }
         if (!this.display.isEmpty()) tag.put("display", this.display.save(registries));
-        if (!client) {
+        if (!this.coils.isEmpty()) tag.putLongArray("coils", this.coils.stream().mapToLong(BlockPos::asLong).toArray());
+        if (client) {
+            tag.putBoolean("hot", this.state == State.COOLDOWN && this.tier.config().cooldownTicks.get() - this.timer < COILS_COOL);
+        } else {
+            tag.putBoolean("powered", this.powered);
             tag.putInt("timer", this.timer);
             tag.putInt("fuel", this.fuel);
             tag.putInt("energy", this.energy);
@@ -560,9 +767,16 @@ public final class WarpDrive {
             if (known.name().equals(tag.getString("state"))) this.state = known;
         }
         this.progress = tag.getDouble("progress");
-        this.mass = tag.getDouble("mass");
+        this.stress = tag.getDouble("stress");
+        this.chargeCue = tag.contains("charge_sound")
+                ? WarpSounds.Cue.CODEC.parse(NbtOps.INSTANCE, tag.get("charge_sound")).result().orElse(null) : null;
         this.display = tag.contains("display") ? ItemStack.parseOptional(registries, tag.getCompound("display")) : ItemStack.EMPTY;
-        if (client) return;
+        this.coils = Arrays.stream(tag.getLongArray("coils")).mapToObj(BlockPos::of).toList();
+        if (client) {
+            if (tag.getBoolean("hot") && this.heat == 0) this.heat = this.lastHeat = 1;
+            return;
+        }
+        this.powered = tag.getBoolean("powered");
         if (this.state == State.COUNTDOWN) this.state = State.READY;
         this.timer = tag.getInt("timer");
         this.fuel = tag.getInt("fuel");
@@ -582,6 +796,9 @@ public final class WarpDrive {
         putVec(tag, "to", pending.to());
         tag.putInt("fuel", pending.fuel());
         tag.putInt("energy", pending.energy());
+        tag.putInt("artifact_slot", pending.toll().slot());
+        tag.putString("artifact_use", pending.toll().use().name());
+        tag.putInt("artifact_amount", pending.toll().amount());
         return tag;
     }
 
@@ -590,7 +807,14 @@ public final class WarpDrive {
         ResourceLocation to = ResourceLocation.tryParse(tag.getString("to_dimension"));
         if (from == null || to == null) return null;
         return new Pending(ResourceKey.create(Registries.DIMENSION, from), getVec(tag, "from"),
-                ResourceKey.create(Registries.DIMENSION, to), getVec(tag, "to"), tag.getInt("fuel"), tag.getInt("energy"));
+                ResourceKey.create(Registries.DIMENSION, to), getVec(tag, "to"), tag.getInt("fuel"), tag.getInt("energy"), readToll(tag));
+    }
+
+    private static Toll readToll(CompoundTag tag) {
+        for (DimensionArtifacts.Use use : DimensionArtifacts.Use.values()) {
+            if (use.name().equals(tag.getString("artifact_use"))) return new Toll(tag.getInt("artifact_slot"), use, tag.getInt("artifact_amount"));
+        }
+        return Toll.NONE;
     }
 
     private static void putVec(CompoundTag tag, String key, Vec3 vec) {
@@ -604,6 +828,7 @@ public final class WarpDrive {
     }
 
     private void clientTick() {
+        if (this.state == State.CHARGING && this.chargeCue != null) WarpSoundPlayer.charging(this);
         float wanted = this.state.active() ? 3.0f + 15.0f * (float) this.progress : 0.0f;
         this.spinSpeed += (wanted - this.spinSpeed) * 0.05f;
         this.lastSpin = this.spin;
@@ -612,12 +837,19 @@ public final class WarpDrive {
             this.spin -= 360.0f;
             this.lastSpin -= 360.0f;
         }
+        this.lastHeat = this.heat;
+        this.heat += ((this.state.active() ? 1.0f : 0.0f) - this.heat) * (this.state.active() ? 0.1f : 0.04f);
+        if (this.heat < 0.01f) this.heat = 0;
         this.lastLift = this.lift;
         this.lift += ((this.display.isEmpty() ? 0.0f : 1.0f) - this.lift) * 0.1f;
     }
 
     public float spin(float partialTick) {
         return this.lastSpin + (this.spin - this.lastSpin) * partialTick;
+    }
+
+    public float heat(float partialTick) {
+        return this.lastHeat + (this.heat - this.lastHeat) * partialTick;
     }
 
     public float lift(float partialTick) {

@@ -2,6 +2,7 @@ package com.breakinblocks.aeroportals.net;
 
 import com.breakinblocks.aeroportals.AeroPortals;
 import com.breakinblocks.aeroportals.client.WarpClientScreens;
+import com.breakinblocks.aeroportals.warp.DimensionArtifacts;
 import com.breakinblocks.aeroportals.warp.DriveStatus;
 import com.breakinblocks.aeroportals.warp.WarpBeaconBlockEntity;
 import com.breakinblocks.aeroportals.warp.WarpDriveMenu;
@@ -41,6 +42,7 @@ public final class WarpPayloads {
         PayloadRegistrar registrar = event.registrar("1");
         registrar.playToClient(Status.TYPE, Status.STREAM_CODEC, Status::handle);
         registrar.playToClient(OpenBeacon.TYPE, OpenBeacon.STREAM_CODEC, OpenBeacon::handle);
+        registrar.playToClient(DimensionArtifacts.Sync.TYPE, DimensionArtifacts.Sync.STREAM_CODEC, DimensionArtifacts.Sync::handle);
         registrar.playToServer(DriveAction.TYPE, DriveAction.STREAM_CODEC, DriveAction::handle);
         registrar.playToServer(EditBeacon.TYPE, EditBeacon.STREAM_CODEC, EditBeacon::handle);
     }

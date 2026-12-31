@@ -1,0 +1,33 @@
+{
+ "neoforge:conditions": [
+  {
+   "type": "neoforge:not",
+   "value": {
+    "type": "neoforge:mod_loaded",
+    "modid": "create"
+   }
+  }
+ ],
+ "type": "minecraft:crafting_shaped",
+ "category": "misc",
+ "pattern": [
+  "PTP",
+  "PCP",
+  "PTP"
+ ],
+ "key": {
+  "P": {
+   "tag": "c:ingots/copper"
+  },
+  "T": {
+   "item": "minecraft:amethyst_shard"
+  },
+  "C": {
+   "tag": "c:storage_blocks/iron"
+  }
+ },
+ "result": {
+  "id": "aeroportals:field_coil",
+  "count": 1
+ }
+}

@@ -1,0 +1,35 @@
+{
+  "shader": "aeroportals:portal/clockwork_iris",
+  "opening": [
+    0.82,
+    0.82
+  ],
+  "frame": "gear",
+  "glow": [
+    0.62,
+    0.86,
+    1.0
+  ],
+  "tunnel": {
+    "dark": [
+      0.06,
+      0.1,
+      0.2
+    ],
+    "light": [
+      0.24,
+      0.46,
+      0.74
+    ],
+    "streak": [
+      0.95,
+      0.7,
+      0.36
+    ],
+    "core": [
+      0.92,
+      0.97,
+      1
+    ]
+  }
+}

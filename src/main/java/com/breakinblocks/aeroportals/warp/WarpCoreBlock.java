@@ -104,7 +104,10 @@ public class WarpCoreBlock extends Block implements EntityBlock, BlockSubLevelAs
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!newState.is(this)) {
-            if (!movedByPiston && level.getBlockEntity(pos) instanceof WarpCoreHolder holder) holder.drive().dropContents(level, pos);
+            if (!movedByPiston && level.getBlockEntity(pos) instanceof WarpCoreHolder holder) {
+                if (!level.isClientSide) holder.drive().onBroken();
+                holder.drive().dropContents(level, pos);
+            }
             super.onRemove(state, level, pos, newState, movedByPiston);
             if (level instanceof ServerLevel server && state.getValue(FORMED)) WarpStructure.checkPartsSoon(server, pos);
         }
@@ -139,6 +142,22 @@ public class WarpCoreBlock extends Block implements EntityBlock, BlockSubLevelAs
     @Override
     protected float getShadeBrightness(BlockState state, BlockGetter level, BlockPos pos) {
         return state.getValue(FORMED) ? 1.0f : super.getShadeBrightness(state, level, pos);
+    }
+
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbour, BlockPos from, boolean movedByPiston) {
+        super.neighborChanged(state, level, pos, neighbour, from, movedByPiston);
+        WarpStructure.neighbourChanged(level, pos, state);
+    }
+
+    @Override
+    protected boolean hasAnalogOutputSignal(BlockState state) {
+        return true;
+    }
+
+    @Override
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+        return WarpStructure.comparatorSignal(level, pos, state);
     }
 
     @Override

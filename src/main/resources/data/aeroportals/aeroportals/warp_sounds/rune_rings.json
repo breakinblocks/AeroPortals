@@ -1,0 +1,22 @@
+{
+  "open": {
+    "sound": "aeroportals:warp.rune_rings.open",
+    "range": 128
+  },
+  "portal_loop": {
+    "sound": "aeroportals:warp.rune_rings.loop",
+    "volume": 0.8,
+    "range": 48
+  },
+  "close": {
+    "sound": "aeroportals:warp.close",
+    "pitch": 1.1,
+    "range": 96
+  },
+  "tunnel": "aeroportals:warp.rune_rings.tunnel",
+  "arrive": {
+    "sound": "aeroportals:warp.arrive",
+    "pitch": 1.1,
+    "range": 128
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "open": {
+    "sound": "aeroportals:warp.aether_halo.open",
+    "range": 128
+  },
+  "portal_loop": {
+    "sound": "aeroportals:warp.aether_halo.loop",
+    "volume": 0.8,
+    "range": 48
+  },
+  "close": {
+    "sound": "aeroportals:warp.close",
+    "pitch": 1.27,
+    "range": 96
+  },
+  "tunnel": "aeroportals:warp.aether_halo.tunnel",
+  "arrive": {
+    "sound": "aeroportals:warp.arrive",
+    "pitch": 1.27,
+    "range": 128
+  }
+}

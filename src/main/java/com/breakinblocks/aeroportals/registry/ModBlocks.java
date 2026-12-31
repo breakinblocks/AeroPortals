@@ -2,6 +2,7 @@ package com.breakinblocks.aeroportals.registry;
 
 import com.breakinblocks.aeroportals.AeroPortals;
 import com.breakinblocks.aeroportals.compat.create.CreateDriveCompat;
+import com.breakinblocks.aeroportals.warp.FieldCoilBlock;
 import com.breakinblocks.aeroportals.warp.WarpBeaconBlock;
 import com.breakinblocks.aeroportals.warp.WarpCasingBlock;
 import com.breakinblocks.aeroportals.warp.WarpCoreBlock;
@@ -26,6 +27,9 @@ public final class ModBlocks {
             () -> new WarpDrivePartBlock(metal(4.0f).noLootTable().noOcclusion()));
     public static final DeferredBlock<WarpBeaconBlock> BEACON = BLOCKS.register("portal_beacon",
             () -> new WarpBeaconBlock(metal(4.0f).noOcclusion().lightLevel(state -> 9)));
+
+    public static final DeferredBlock<FieldCoilBlock> FIELD_COIL = BLOCKS.register("field_coil",
+            () -> new FieldCoilBlock(metal(4.0f).noOcclusion()));
 
     private ModBlocks() {}
 

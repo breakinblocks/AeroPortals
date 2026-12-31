@@ -262,6 +262,12 @@ public static void onPre(SubLevelPreTransferEvent event) {
 Every route into AeroPortals goes through this event, including the command, the dimension-stacking
 compats, AE2 spatial storage, and drink or cake style teleports.
 
+### `WarpCostEvent`
+
+Fired on the server each time a Portal Controller works out a trip, about once a second while it runs or its
+screen is open. Listeners must give the same answer for the same trip. You can change the fuel, FE, stress, mass
+limit, style and sound set, or call `refuse(reason)` to stop the trip.
+
 ### `SubLevelTransferEvent`
 
 Fires once per SubLevel, after it has arrived and its riders are in place. This is where you fix up

@@ -9,6 +9,12 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 import java.util.List;
 
 public final class WarpDriveConfig {
+    public enum FailureMode {
+        NONE,
+        FIZZLE,
+        EXPLODE
+    }
+
     public final ModConfigSpec.BooleanValue enabled;
     public final ModConfigSpec.BooleanValue allowSameDimension;
     public final ModConfigSpec.BooleanValue rotationEnabled;
@@ -24,10 +30,15 @@ public final class WarpDriveConfig {
     public final ModConfigSpec.IntValue fuelCapacity;
     public final ModConfigSpec.DoubleValue distanceReference;
     public final ModConfigSpec.DoubleValue dimensionMultiplier;
+    public final ModConfigSpec.BooleanValue coilsEnabled;
+    public final ModConfigSpec.DoubleValue baseMass;
+    public final ModConfigSpec.DoubleValue massPerCoil;
+    public final ModConfigSpec.EnumValue<FailureMode> failureMode;
     public final ModConfigSpec.IntValue chargeTicks;
     public final ModConfigSpec.IntValue countdownTicks;
     public final ModConfigSpec.IntValue cooldownTicks;
     public final ModConfigSpec.IntValue maxDistance;
+    public final ModConfigSpec.BooleanValue jumpWithoutBeacon;
     public final ModConfigSpec.IntValue artifactSlots;
     public final ModConfigSpec.ConfigValue<String> defaultDisplayItem;
     public final ModConfigSpec.ConfigValue<List<? extends String>> blockedDimensions;
@@ -93,6 +104,24 @@ public final class WarpDriveConfig {
                 .defineInRange("dimension_multiplier", 1.5, 0.0, 1000.0);
         builder.pop();
 
+        builder.push("coils");
+        coilsEnabled = builder
+                .comment("If true, a drive can only move base_mass, plus mass_per_coil for each Field Coil on the same ship as the controller.")
+                .define("enabled", true);
+        baseMass = builder
+                .comment("Mass a drive can move without any Field Coils. Docked and roped ships count towards it.")
+                .defineInRange("base_mass", 2000.0, 0.0, 1.0e12);
+        massPerCoil = builder
+                .comment("Extra mass for each Field Coil.")
+                .defineInRange("mass_per_coil", 1000.0, 0.0, 1.0e12);
+        builder.pop();
+
+        failureMode = builder
+                .comment("What happens when rotation is lost, or the controller or a needed Field Coil is broken, during the countdown.",
+                        "NONE: the jump stops and costs nothing.",
+                        "FIZZLE: the jump stops, uses 25% of the fuel for the trip and starts the cooldown.",
+                        "EXPLODE: like FIZZLE, with an explosion at the controller that grows with the size of the trip.")
+                .defineEnum("failure_mode", FailureMode.FIZZLE);
         chargeTicks = builder
                 .comment("Ticks to charge at 64 RPM. Faster rotation charges faster. Without rotation, charging always takes this long.")
                 .defineInRange("charge_ticks", 1200, 1, 1_728_000);
@@ -105,6 +134,11 @@ public final class WarpDriveConfig {
         maxDistance = builder
                 .comment("Longest trip in blocks, measured in the destination dimension. 0 means no limit.")
                 .defineInRange("max_distance", 0, 0, Integer.MAX_VALUE);
+        jumpWithoutBeacon = interdimensional
+                ? builder.comment("If true, this drive can also travel to a dimension that has no Portal Beacon, arriving at the matching position there.",
+                                "This lets players skip the normal way into a dimension. dimension_artifacts rules and blocked_dimensions still apply.")
+                        .define("allow_dimension_jump_without_beacon", false)
+                : null;
         artifactSlots = builder
                 .comment("How many artifact slots can be filled. Items already in a slot that is switched off can still be taken out.")
                 .defineInRange("artifact_slots", 9, 0, 9);
@@ -123,8 +157,16 @@ public final class WarpDriveConfig {
         return allowSameDimension == null || allowSameDimension.get();
     }
 
+    public boolean beaconOptional() {
+        return jumpWithoutBeacon != null && jumpWithoutBeacon.get();
+    }
+
     public boolean isBlocked(ResourceLocation dimension) {
         return blockedDimensions.get().contains(dimension.toString());
+    }
+
+    public double massLimit(int coils) {
+        return coilsEnabled.get() ? baseMass.get() + coils * massPerCoil.get() : Double.MAX_VALUE;
     }
 
     public Item displayItem() {

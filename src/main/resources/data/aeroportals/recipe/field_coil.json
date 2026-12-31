@@ -1,0 +1,30 @@
+{
+ "neoforge:conditions": [
+  {
+   "type": "neoforge:mod_loaded",
+   "modid": "create"
+  }
+ ],
+ "type": "minecraft:crafting_shaped",
+ "category": "misc",
+ "pattern": [
+  "PTP",
+  "PCP",
+  "PTP"
+ ],
+ "key": {
+  "P": {
+   "tag": "c:plates/copper"
+  },
+  "T": {
+   "item": "create:electron_tube"
+  },
+  "C": {
+   "item": "create:brass_casing"
+  }
+ },
+ "result": {
+  "id": "aeroportals:field_coil",
+  "count": 1
+ }
+}

@@ -1,0 +1,36 @@
+{
+  "shader": "aeroportals:portal/twilight_rift",
+  "destination_view": true,
+  "opening": [
+    0.36,
+    1.0
+  ],
+  "glyphs": true,
+  "glow": [
+    0.62,
+    0.24,
+    1.0
+  ],
+  "tunnel": {
+    "dark": [
+      0.05,
+      0.02,
+      0.12
+    ],
+    "light": [
+      0.32,
+      0.14,
+      0.62
+    ],
+    "streak": [
+      0.72,
+      0.42,
+      1
+    ],
+    "core": [
+      0.94,
+      0.88,
+      1
+    ]
+  }
+}

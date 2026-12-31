@@ -1,0 +1,22 @@
+{
+  "open": {
+    "sound": "aeroportals:warp.ember_maw.open",
+    "range": 128
+  },
+  "portal_loop": {
+    "sound": "aeroportals:warp.ember_maw.loop",
+    "volume": 0.8,
+    "range": 48
+  },
+  "close": {
+    "sound": "aeroportals:warp.close",
+    "pitch": 0.82,
+    "range": 96
+  },
+  "tunnel": "aeroportals:warp.ember_maw.tunnel",
+  "arrive": {
+    "sound": "aeroportals:warp.arrive",
+    "pitch": 0.82,
+    "range": 128
+  }
+}

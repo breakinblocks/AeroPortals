@@ -1,6 +1,7 @@
 {
   "values": [
     "aeroportals:portal_casing",
+    "aeroportals:field_coil",
     "aeroportals:portal_beacon"
   ]
 }

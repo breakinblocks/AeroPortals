@@ -3,6 +3,8 @@ package com.breakinblocks.aeroportals;
 import com.breakinblocks.aeroportals.compat.BuiltinCarriers;
 import com.breakinblocks.aeroportals.compat.BuiltinNbtFixups;
 import com.breakinblocks.aeroportals.compat.create.CreateDriveCompat;
+import com.breakinblocks.aeroportals.client.WarpClientScreens;
+import com.breakinblocks.aeroportals.config.AeroPortalsClientConfig;
 import com.breakinblocks.aeroportals.config.AeroPortalsConfig;
 import com.breakinblocks.aeroportals.portal.BuiltinPortalTypes;
 import com.breakinblocks.aeroportals.registry.ModRegistries;
@@ -29,6 +31,8 @@ public class AeroPortals {
 
     public AeroPortals(IEventBus eventBus, ModContainer container, Dist dist) {
         container.registerConfig(ModConfig.Type.SERVER, AeroPortalsConfig.SPEC);
+        container.registerConfig(ModConfig.Type.CLIENT, AeroPortalsClientConfig.SPEC);
+        if (dist.isClient()) WarpClientScreens.registerConfigScreen(container);
         ModRegistries.register(eventBus);
         eventBus.addListener(AeroPortals::onCommonSetup);
         eventBus.addListener(AeroPortals::onConfigLoad);

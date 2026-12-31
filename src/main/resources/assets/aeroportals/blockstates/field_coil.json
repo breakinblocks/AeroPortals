@@ -1,0 +1,30 @@
+{
+ "variants": {
+  "facing=up": {
+   "model": "aeroportals:block/field_coil"
+  },
+  "facing=down": {
+   "model": "aeroportals:block/field_coil",
+   "x": 180
+  },
+  "facing=north": {
+   "model": "aeroportals:block/field_coil",
+   "x": 90
+  },
+  "facing=south": {
+   "model": "aeroportals:block/field_coil",
+   "x": 90,
+   "y": 180
+  },
+  "facing=east": {
+   "model": "aeroportals:block/field_coil",
+   "x": 90,
+   "y": 90
+  },
+  "facing=west": {
+   "model": "aeroportals:block/field_coil",
+   "x": 90,
+   "y": 270
+  }
+ }
+}

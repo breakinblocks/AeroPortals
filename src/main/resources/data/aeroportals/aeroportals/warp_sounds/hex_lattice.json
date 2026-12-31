@@ -1,0 +1,22 @@
+{
+  "open": {
+    "sound": "aeroportals:warp.hex_lattice.open",
+    "range": 128
+  },
+  "portal_loop": {
+    "sound": "aeroportals:warp.hex_lattice.loop",
+    "volume": 0.8,
+    "range": 48
+  },
+  "close": {
+    "sound": "aeroportals:warp.close",
+    "pitch": 1.04,
+    "range": 96
+  },
+  "tunnel": "aeroportals:warp.hex_lattice.tunnel",
+  "arrive": {
+    "sound": "aeroportals:warp.arrive",
+    "pitch": 1.04,
+    "range": 128
+  }
+}

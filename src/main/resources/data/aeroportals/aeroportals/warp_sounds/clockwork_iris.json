@@ -1,0 +1,22 @@
+{
+  "open": {
+    "sound": "aeroportals:warp.clockwork_iris.open",
+    "range": 128
+  },
+  "portal_loop": {
+    "sound": "aeroportals:warp.clockwork_iris.loop",
+    "volume": 0.8,
+    "range": 48
+  },
+  "close": {
+    "sound": "aeroportals:warp.close",
+    "pitch": 1.0,
+    "range": 96
+  },
+  "tunnel": "aeroportals:warp.clockwork_iris.tunnel",
+  "arrive": {
+    "sound": "aeroportals:warp.arrive",
+    "pitch": 1.0,
+    "range": 128
+  }
+}

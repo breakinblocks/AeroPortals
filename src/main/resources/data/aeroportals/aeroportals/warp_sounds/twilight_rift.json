@@ -1,0 +1,22 @@
+{
+  "open": {
+    "sound": "aeroportals:warp.twilight_rift.open",
+    "range": 128
+  },
+  "portal_loop": {
+    "sound": "aeroportals:warp.twilight_rift.loop",
+    "volume": 0.8,
+    "range": 48
+  },
+  "close": {
+    "sound": "aeroportals:warp.close",
+    "pitch": 1.08,
+    "range": 96
+  },
+  "tunnel": "aeroportals:warp.twilight_rift.tunnel",
+  "arrive": {
+    "sound": "aeroportals:warp.arrive",
+    "pitch": 1.08,
+    "range": 128
+  }
+}

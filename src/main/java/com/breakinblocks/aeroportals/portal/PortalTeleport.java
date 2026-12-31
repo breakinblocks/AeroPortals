@@ -1415,7 +1415,7 @@ public final class PortalTeleport {
     }
 
     static boolean isAboard(ServerPlayer player, ServerSubLevel sub, AABB subBox) {
-        if (Sable.HELPER.getTrackingSubLevel(player) == sub) return true;
+        if (Sable.HELPER.getTrackingSubLevel(player) == sub && !player.isSpectator()) return true;
         return Sable.HELPER.getLastTrackingSubLevel(player) == sub
                 && subBox.intersects(player.getBoundingBox());
     }

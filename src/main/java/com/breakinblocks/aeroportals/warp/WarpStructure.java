@@ -121,6 +121,38 @@ public final class WarpStructure {
         });
     }
 
+    private static WarpDrive driveAt(Level level, BlockPos pos, BlockState state) {
+        BlockPos core = pos;
+        if (state.getBlock() instanceof WarpPart part) {
+            if (!part.isFormed(state)) return null;
+            core = part.corePos(state, pos);
+        }
+        return isFormed(level.getBlockState(core)) && level.getBlockEntity(core) instanceof WarpCoreHolder holder ? holder.drive() : null;
+    }
+
+    static int comparatorSignal(Level level, BlockPos pos, BlockState state) {
+        WarpDrive drive = driveAt(level, pos, state);
+        return drive == null ? 0 : drive.signal();
+    }
+
+    static void neighbourChanged(Level level, BlockPos pos, BlockState state) {
+        if (level.isClientSide) return;
+        WarpDrive drive = driveAt(level, pos, state);
+        if (drive != null) drive.onRedstone();
+    }
+
+    static boolean hasSignal(Level level, BlockPos core) {
+        return level.hasNeighborSignal(core) || !all(core, (pos, dx, dy, dz) -> !level.hasNeighborSignal(pos));
+    }
+
+    static void updateComparators(Level level, BlockPos core) {
+        level.updateNeighbourForOutputSignal(core, level.getBlockState(core).getBlock());
+        all(core, (pos, dx, dy, dz) -> {
+            level.updateNeighbourForOutputSignal(pos, level.getBlockState(pos).getBlock());
+            return true;
+        });
+    }
+
     static void checkCoreSoon(ServerLevel level, BlockPos core) {
         BlockState state = level.getBlockState(core);
         if (state.getBlock() instanceof WarpCoreBlock) level.scheduleTick(core, state.getBlock(), 1);

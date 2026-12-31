@@ -1,0 +1,22 @@
+{
+  "open": {
+    "sound": "aeroportals:warp.mirror_pool.open",
+    "range": 128
+  },
+  "portal_loop": {
+    "sound": "aeroportals:warp.mirror_pool.loop",
+    "volume": 0.8,
+    "range": 48
+  },
+  "close": {
+    "sound": "aeroportals:warp.close",
+    "pitch": 1.15,
+    "range": 96
+  },
+  "tunnel": "aeroportals:warp.mirror_pool.tunnel",
+  "arrive": {
+    "sound": "aeroportals:warp.arrive",
+    "pitch": 1.15,
+    "range": 128
+  }
+}

@@ -129,6 +129,43 @@ AeroPortalsEvents.transfer(event => {
 - `event.translation` is how far the ship moved, `event.plotShift` is how far its blocks moved
 - `event.remapPlotPos(pos)` converts a position from before the trip to after it
 
+### `AeroPortalsEvents.warpCost` (server scripts)
+
+Fires each time a Portal Controller works out a trip, about once a second while it runs or its screen is open.
+Always give the same answer for the same trip.
+
+```js
+AeroPortalsEvents.warpCost(event => {
+    if (event.dstDimension == 'minecraft:the_end') {
+        event.fuel = event.fuel * 3
+        event.style = 'aeroportals:event_horizon'
+        event.sounds = 'aeroportals:event_horizon'
+    }
+    if (event.chainSize > 2) event.refuse('Undock some ships first')
+})
+```
+
+- You can change `event.fuel`, `event.energy`, `event.stress` (per RPM), `event.massLimit`, `event.style` and `event.sounds`
+- `event.refuse(text)` stops the trip and shows the text on the controller
+- `event.srcDimension`, `event.dstDimension`, `event.srcLevel`, `event.dstLevel`, `event.target` (the arrival position),
+  `event.distance`, `event.mass`, `event.coils`, `event.interdimensional`, `event.pilot` (null if they are offline),
+  `event.sub`, `event.chain` and `event.chainSize` describe the trip
+
+---
+
+## Portal fuel
+
+```js
+ServerEvents.recipes(event => {
+    event.recipes.aeroportals.warp_fuel(40, 'minecraft:blaze_rod')
+    event.recipes.aeroportals.warp_fuel(50).fluid(Fluid.of('minecraft:lava', 250))
+    event.remove({ id: 'aeroportals:warp_fuel/chorus_fruit' })
+})
+```
+
+The number is the fuel units given by one item or one portion of the fluid. Artifacts, looks and sounds are
+datapack files, see [PORTAL_CONTROLLERS.md](PORTAL_CONTROLLERS.md).
+
 ---
 
 ## The `AeroPortals` binding
