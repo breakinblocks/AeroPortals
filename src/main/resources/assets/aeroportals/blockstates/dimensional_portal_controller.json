@@ -1,254 +1,64 @@
 {
-  "multipart": [
-    {
-      "when": {
-        "formed": "false",
-        "facing": "north"
-      },
-      "apply": {
-        "model": "aeroportals:block/dimensional_portal_controller"
-      }
+  "variants": {
+    "active=false,facing=north,formed=false": {
+      "model": "aeroportals:block/dimensional_portal_controller"
     },
-    {
-      "when": {
-        "formed": "true",
-        "active": "false",
-        "facing": "north"
-      },
-      "apply": {
-        "model": "aeroportals:block/warp_drive/dimensional/frame"
-      }
+    "active=false,facing=north,formed=true": {
+      "model": "aeroportals:block/warp_drive/dimensional/formed"
     },
-    {
-      "when": {
-        "formed": "true",
-        "active": "false",
-        "facing": "north"
-      },
-      "apply": {
-        "model": "aeroportals:block/warp_drive/dimensional/column"
-      }
+    "active=true,facing=north,formed=false": {
+      "model": "aeroportals:block/dimensional_portal_controller"
     },
-    {
-      "when": {
-        "formed": "true",
-        "active": "true",
-        "facing": "north"
-      },
-      "apply": {
-        "model": "aeroportals:block/warp_drive/dimensional/frame_active"
-      }
+    "active=true,facing=north,formed=true": {
+      "model": "aeroportals:block/warp_drive/dimensional/formed_active"
     },
-    {
-      "when": {
-        "formed": "true",
-        "active": "true",
-        "facing": "north"
-      },
-      "apply": {
-        "model": "aeroportals:block/warp_drive/dimensional/column_active"
-      }
+    "active=false,facing=east,formed=false": {
+      "model": "aeroportals:block/dimensional_portal_controller",
+      "y": 90
     },
-    {
-      "when": {
-        "formed": "true",
-        "facing": "north"
-      },
-      "apply": {
-        "model": "aeroportals:block/warp_drive/dimensional/glass"
-      }
+    "active=false,facing=east,formed=true": {
+      "model": "aeroportals:block/warp_drive/dimensional/formed",
+      "y": 90
     },
-    {
-      "when": {
-        "formed": "false",
-        "facing": "east"
-      },
-      "apply": {
-        "model": "aeroportals:block/dimensional_portal_controller",
-        "y": 90
-      }
+    "active=true,facing=east,formed=false": {
+      "model": "aeroportals:block/dimensional_portal_controller",
+      "y": 90
     },
-    {
-      "when": {
-        "formed": "true",
-        "active": "false",
-        "facing": "east"
-      },
-      "apply": {
-        "model": "aeroportals:block/warp_drive/dimensional/frame",
-        "y": 90
-      }
+    "active=true,facing=east,formed=true": {
+      "model": "aeroportals:block/warp_drive/dimensional/formed_active",
+      "y": 90
     },
-    {
-      "when": {
-        "formed": "true",
-        "active": "false",
-        "facing": "east"
-      },
-      "apply": {
-        "model": "aeroportals:block/warp_drive/dimensional/column",
-        "y": 90
-      }
+    "active=false,facing=south,formed=false": {
+      "model": "aeroportals:block/dimensional_portal_controller",
+      "y": 180
     },
-    {
-      "when": {
-        "formed": "true",
-        "active": "true",
-        "facing": "east"
-      },
-      "apply": {
-        "model": "aeroportals:block/warp_drive/dimensional/frame_active",
-        "y": 90
-      }
+    "active=false,facing=south,formed=true": {
+      "model": "aeroportals:block/warp_drive/dimensional/formed",
+      "y": 180
     },
-    {
-      "when": {
-        "formed": "true",
-        "active": "true",
-        "facing": "east"
-      },
-      "apply": {
-        "model": "aeroportals:block/warp_drive/dimensional/column_active",
-        "y": 90
-      }
+    "active=true,facing=south,formed=false": {
+      "model": "aeroportals:block/dimensional_portal_controller",
+      "y": 180
     },
-    {
-      "when": {
-        "formed": "true",
-        "facing": "east"
-      },
-      "apply": {
-        "model": "aeroportals:block/warp_drive/dimensional/glass",
-        "y": 90
-      }
+    "active=true,facing=south,formed=true": {
+      "model": "aeroportals:block/warp_drive/dimensional/formed_active",
+      "y": 180
     },
-    {
-      "when": {
-        "formed": "false",
-        "facing": "south"
-      },
-      "apply": {
-        "model": "aeroportals:block/dimensional_portal_controller",
-        "y": 180
-      }
+    "active=false,facing=west,formed=false": {
+      "model": "aeroportals:block/dimensional_portal_controller",
+      "y": 270
     },
-    {
-      "when": {
-        "formed": "true",
-        "active": "false",
-        "facing": "south"
-      },
-      "apply": {
-        "model": "aeroportals:block/warp_drive/dimensional/frame",
-        "y": 180
-      }
+    "active=false,facing=west,formed=true": {
+      "model": "aeroportals:block/warp_drive/dimensional/formed",
+      "y": 270
     },
-    {
-      "when": {
-        "formed": "true",
-        "active": "false",
-        "facing": "south"
-      },
-      "apply": {
-        "model": "aeroportals:block/warp_drive/dimensional/column",
-        "y": 180
-      }
+    "active=true,facing=west,formed=false": {
+      "model": "aeroportals:block/dimensional_portal_controller",
+      "y": 270
     },
-    {
-      "when": {
-        "formed": "true",
-        "active": "true",
-        "facing": "south"
-      },
-      "apply": {
-        "model": "aeroportals:block/warp_drive/dimensional/frame_active",
-        "y": 180
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "active": "true",
-        "facing": "south"
-      },
-      "apply": {
-        "model": "aeroportals:block/warp_drive/dimensional/column_active",
-        "y": 180
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "facing": "south"
-      },
-      "apply": {
-        "model": "aeroportals:block/warp_drive/dimensional/glass",
-        "y": 180
-      }
-    },
-    {
-      "when": {
-        "formed": "false",
-        "facing": "west"
-      },
-      "apply": {
-        "model": "aeroportals:block/dimensional_portal_controller",
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "active": "false",
-        "facing": "west"
-      },
-      "apply": {
-        "model": "aeroportals:block/warp_drive/dimensional/frame",
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "active": "false",
-        "facing": "west"
-      },
-      "apply": {
-        "model": "aeroportals:block/warp_drive/dimensional/column",
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "active": "true",
-        "facing": "west"
-      },
-      "apply": {
-        "model": "aeroportals:block/warp_drive/dimensional/frame_active",
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "active": "true",
-        "facing": "west"
-      },
-      "apply": {
-        "model": "aeroportals:block/warp_drive/dimensional/column_active",
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "facing": "west"
-      },
-      "apply": {
-        "model": "aeroportals:block/warp_drive/dimensional/glass",
-        "y": 270
-      }
+    "active=true,facing=west,formed=true": {
+      "model": "aeroportals:block/warp_drive/dimensional/formed_active",
+      "y": 270
     }
-  ]
+  }
 }
