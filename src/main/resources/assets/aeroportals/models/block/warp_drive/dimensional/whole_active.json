@@ -1,0 +1,111 @@
+{
+ "parent": "minecraft:block/block",
+ "loader": "neoforge:composite",
+ "textures": {
+  "particle": "aeroportals:block/warp_drive/dimensional/casing"
+ },
+ "children": {
+  "frame": {
+   "parent": "aeroportals:block/warp_drive/dimensional/frame_active"
+  },
+  "column": {
+   "parent": "aeroportals:block/warp_drive/dimensional/column_active"
+  },
+  "glass": {
+   "parent": "aeroportals:block/warp_drive/dimensional/glass"
+  },
+  "flywheel": {
+   "parent": "aeroportals:block/warp_drive/dimensional/flywheel_active"
+  }
+ },
+ "item_render_order": [
+  "frame",
+  "column",
+  "flywheel",
+  "glass"
+ ],
+ "display": {
+  "gui": {
+   "rotation": [
+    30,
+    225,
+    0
+   ],
+   "translation": [
+    0,
+    0.25,
+    0
+   ],
+   "scale": [
+    0.225,
+    0.225,
+    0.225
+   ]
+  },
+  "ground": {
+   "translation": [
+    0,
+    3,
+    0
+   ],
+   "scale": [
+    0.12,
+    0.12,
+    0.12
+   ]
+  },
+  "fixed": {
+   "rotation": [
+    0,
+    180,
+    0
+   ],
+   "scale": [
+    0.2,
+    0.2,
+    0.2
+   ]
+  },
+  "thirdperson_righthand": {
+   "rotation": [
+    75,
+    45,
+    0
+   ],
+   "translation": [
+    0,
+    2.5,
+    0
+   ],
+   "scale": [
+    0.15,
+    0.15,
+    0.15
+   ]
+  },
+  "firstperson_righthand": {
+   "rotation": [
+    0,
+    45,
+    0
+   ],
+   "scale": [
+    0.16,
+    0.16,
+    0.16
+   ]
+  },
+  "firstperson_lefthand": {
+   "rotation": [
+    0,
+    225,
+    0
+   ],
+   "scale": [
+    0.16,
+    0.16,
+    0.16
+   ]
+  }
+ }
+}

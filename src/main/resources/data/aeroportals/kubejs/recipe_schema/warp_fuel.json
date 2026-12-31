@@ -1,0 +1,37 @@
+{
+  "keys": [
+    {
+      "name": "units",
+      "role": "other",
+      "type": {
+        "type": "int",
+        "min": 1
+      }
+    },
+    {
+      "name": "ingredient",
+      "role": "input",
+      "type": "ingredient",
+      "default_optional": true
+    },
+    {
+      "name": "fluid",
+      "role": "input",
+      "type": "flat_sized_fluid_ingredient",
+      "default_optional": true
+    }
+  ],
+  "constructors": [
+    {
+      "keys": [
+        "units"
+      ]
+    },
+    {
+      "keys": [
+        "units",
+        "ingredient"
+      ]
+    }
+  ]
+}

@@ -17,6 +17,7 @@ public final class TravelMethods {
     public static final ResourceLocation TELEPASTRIES = AeroPortals.id("telepastries");
     public static final ResourceLocation AE2_SPATIAL = AeroPortals.id("ae2_spatial");
     public static final ResourceLocation DIMENSION_STACK = AeroPortals.id("dimension_stack");
+    public static final ResourceLocation WARP_DRIVE = AeroPortals.id("warp_drive");
 
     private static final String PREFIX = AeroPortals.MOD_ID + ":";
     private static final int NORMALIZED_CACHE_LIMIT = 256;

@@ -20,6 +20,12 @@ public final class AeroPortalsConfig {
     public static final ModConfigSpec.BooleanValue ONBOARD_GENERATE_DESTINATION_PORTAL;
     public static final ModConfigSpec.IntValue ONBOARD_JUMP_DELAY_TICKS;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> DISABLED_TRAVEL_METHODS;
+    public static final WarpDriveConfig DIMENSIONAL_DRIVE;
+    public static final WarpDriveConfig INTERDIMENSIONAL_DRIVE;
+    public static final ModConfigSpec.BooleanValue DESTINATION_VIEW;
+    public static final ModConfigSpec.IntValue DESTINATION_VIEW_RADIUS;
+    public static final ModConfigSpec.IntValue DESTINATION_VIEW_MAX_ACTIVE;
+    public static final ModConfigSpec.IntValue DESTINATION_VIEW_KB_PER_SECOND;
     public static final ModConfigSpec.BooleanValue CATCH_FALLING_SHIPS;
     public static final ModConfigSpec.IntValue CATCH_SHIPS_BELOW_FLOOR;
 
@@ -82,12 +88,31 @@ public final class AeroPortalsConfig {
         builder.push("travel_methods");
         DISABLED_TRAVEL_METHODS = builder
                 .comment("Ways of travelling that AeroPortals will ignore. Anything listed here is left alone: the portal, drink, or cake still works for players on foot, it just no longer carries airships.",
-                        "Built-in ids: nether, end, aether, ars_nouveau, draconic, deeper_darker, deep_waters, create_teleporters, twilight_forest, ender_gateway, pina_colada, telepastries, ae2_spatial, dimension_stack, kubejs",
+                        "Built-in ids: nether, end, aether, ars_nouveau, draconic, deeper_darker, deep_waters, create_teleporters, twilight_forest, ender_gateway, pina_colada, telepastries, ae2_spatial, dimension_stack, warp_drive, kubejs",
                         "Ids added by other mods or by KubeJS scripts can be listed too. Run /aeroportals methods in game to see every id and whether it is on.",
                         "Example: [\"nether\", \"end\"] stops airships travelling through vanilla portals while leaving every modded portal working.",
                         "Listing 'nether' also switches off onboard portal jump drives.")
                 .defineListAllowEmpty("disabled", List.<String>of(), () -> "",
                         entry -> entry instanceof String s && !s.isBlank());
+        builder.pop();
+
+        builder.push("warp_drive");
+        DIMENSIONAL_DRIVE = new WarpDriveConfig(builder, "dimensional", false);
+        INTERDIMENSIONAL_DRIVE = new WarpDriveConfig(builder, "interdimensional", true);
+        builder.push("destination_view");
+        DESTINATION_VIEW = builder
+                .comment("Some portals show the real blocks at the other end. If false, they show a plain haze instead.")
+                .define("enabled", true);
+        DESTINATION_VIEW_RADIUS = builder
+                .comment("How many chunks around the arrival point are loaded and shown.")
+                .defineInRange("radius", 4, 1, 6);
+        DESTINATION_VIEW_MAX_ACTIVE = builder
+                .comment("How many ships can have a view running at once. Portals beyond that show a haze.")
+                .defineInRange("max_active", 4, 0, 64);
+        DESTINATION_VIEW_KB_PER_SECOND = builder
+                .comment("How fast a view is sent to each player, in kilobytes per second.")
+                .defineInRange("kb_per_second", 512, 20, 10240);
+        builder.pop();
         builder.pop();
 
         SPEC = builder.build();

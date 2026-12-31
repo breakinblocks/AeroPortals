@@ -1,0 +1,17 @@
+{
+  "vertex": "aeroportals:portal/portal",
+  "fragment": "aeroportals:warp_tunnel",
+  "samplers": [],
+  "uniforms": [
+    {"name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]},
+    {"name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]},
+    {"name": "ScreenSize", "type": "float", "count": 2, "values": [1, 1]},
+    {"name": "Time", "type": "float", "count": 1, "values": [0]},
+    {"name": "Open", "type": "float", "count": 1, "values": [1]},
+    {"name": "Margin", "type": "float", "count": 1, "values": [1]},
+    {"name": "Dark", "type": "float", "count": 3, "values": [0.05, 0.09, 0.22]},
+    {"name": "Light", "type": "float", "count": 3, "values": [0.2, 0.42, 0.72]},
+    {"name": "Streak", "type": "float", "count": 3, "values": [0.3, 0.55, 0.85]},
+    {"name": "Core", "type": "float", "count": 3, "values": [0.88, 0.96, 1]}
+  ]
+}

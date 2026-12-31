@@ -1,0 +1,296 @@
+{
+ "parent": "minecraft:block/block",
+ "render_type": "minecraft:solid",
+ "textures": {
+  "side": "aeroportals:block/portal_beacon",
+  "top": "aeroportals:block/portal_beacon_top",
+  "particle": "aeroportals:block/portal_beacon"
+ },
+ "elements": [
+  {
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    16,
+    4,
+    16
+   ],
+   "faces": {
+    "up": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#top"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#top",
+     "cullface": "down"
+    },
+    "north": {
+     "uv": [
+      0,
+      12,
+      16,
+      16
+     ],
+     "texture": "#side"
+    },
+    "south": {
+     "uv": [
+      0,
+      12,
+      16,
+      16
+     ],
+     "texture": "#side"
+    },
+    "east": {
+     "uv": [
+      0,
+      12,
+      16,
+      16
+     ],
+     "texture": "#side"
+    },
+    "west": {
+     "uv": [
+      0,
+      12,
+      16,
+      16
+     ],
+     "texture": "#side"
+    }
+   }
+  },
+  {
+   "from": [
+    3,
+    4,
+    3
+   ],
+   "to": [
+    13,
+    12,
+    13
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      3,
+      2,
+      13,
+      10
+     ],
+     "texture": "#side"
+    },
+    "south": {
+     "uv": [
+      3,
+      2,
+      13,
+      10
+     ],
+     "texture": "#side"
+    },
+    "east": {
+     "uv": [
+      3,
+      2,
+      13,
+      10
+     ],
+     "texture": "#side"
+    },
+    "west": {
+     "uv": [
+      3,
+      2,
+      13,
+      10
+     ],
+     "texture": "#side"
+    }
+   }
+  },
+  {
+   "from": [
+    3.5,
+    12,
+    3.5
+   ],
+   "to": [
+    12.5,
+    13,
+    12.5
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      3.5,
+      0.5,
+      12.5,
+      1.5
+     ],
+     "texture": "#side",
+     "neoforge_data": {
+      "block_light": 12,
+      "sky_light": 12,
+      "ambient_occlusion": false
+     }
+    },
+    "south": {
+     "uv": [
+      3.5,
+      0.5,
+      12.5,
+      1.5
+     ],
+     "texture": "#side",
+     "neoforge_data": {
+      "block_light": 12,
+      "sky_light": 12,
+      "ambient_occlusion": false
+     }
+    },
+    "east": {
+     "uv": [
+      3.5,
+      0.5,
+      12.5,
+      1.5
+     ],
+     "texture": "#side",
+     "neoforge_data": {
+      "block_light": 12,
+      "sky_light": 12,
+      "ambient_occlusion": false
+     }
+    },
+    "west": {
+     "uv": [
+      3.5,
+      0.5,
+      12.5,
+      1.5
+     ],
+     "texture": "#side",
+     "neoforge_data": {
+      "block_light": 12,
+      "sky_light": 12,
+      "ambient_occlusion": false
+     }
+    }
+   }
+  },
+  {
+   "from": [
+    3,
+    13,
+    3
+   ],
+   "to": [
+    13,
+    14,
+    13
+   ],
+   "faces": {
+    "up": {
+     "uv": [
+      3,
+      3,
+      13,
+      13
+     ],
+     "texture": "#top"
+    },
+    "down": {
+     "uv": [
+      3,
+      3,
+      13,
+      13
+     ],
+     "texture": "#top"
+    },
+    "north": {
+     "uv": [
+      3,
+      12,
+      13,
+      13
+     ],
+     "texture": "#side"
+    },
+    "south": {
+     "uv": [
+      3,
+      12,
+      13,
+      13
+     ],
+     "texture": "#side"
+    },
+    "east": {
+     "uv": [
+      3,
+      12,
+      13,
+      13
+     ],
+     "texture": "#side"
+    },
+    "west": {
+     "uv": [
+      3,
+      12,
+      13,
+      13
+     ],
+     "texture": "#side"
+    }
+   }
+  },
+  {
+   "from": [
+    5,
+    13.05,
+    5
+   ],
+   "to": [
+    11,
+    14.05,
+    11
+   ],
+   "faces": {
+    "up": {
+     "uv": [
+      5,
+      5,
+      11,
+      11
+     ],
+     "texture": "#top",
+     "neoforge_data": {
+      "block_light": 12,
+      "sky_light": 12,
+      "ambient_occlusion": false
+     }
+    }
+   }
+  }
+ ]
+}

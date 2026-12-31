@@ -1,0 +1,236 @@
+{
+  "warp.charge": {
+    "subtitle": "subtitles.aeroportals.warp.charge",
+    "sounds": [
+      "aeroportals:warp/charge"
+    ]
+  },
+  "warp.ready": {
+    "subtitle": "subtitles.aeroportals.warp.ready",
+    "sounds": [
+      "aeroportals:warp/ready"
+    ]
+  },
+  "warp.countdown": {
+    "subtitle": "subtitles.aeroportals.warp.countdown",
+    "sounds": [
+      "aeroportals:warp/countdown"
+    ]
+  },
+  "warp.close": {
+    "subtitle": "subtitles.aeroportals.warp.close",
+    "sounds": [
+      "aeroportals:warp/close"
+    ]
+  },
+  "warp.arrive": {
+    "subtitle": "subtitles.aeroportals.warp.arrive",
+    "sounds": [
+      "aeroportals:warp/arrive"
+    ]
+  },
+  "warp.fizzle": {
+    "subtitle": "subtitles.aeroportals.warp.fizzle",
+    "sounds": [
+      "aeroportals:warp/fizzle"
+    ]
+  },
+  "warp.ember_maw.open": {
+    "subtitle": "subtitles.aeroportals.warp.open",
+    "sounds": [
+      "aeroportals:warp/ember_maw/open"
+    ]
+  },
+  "warp.ember_maw.loop": {
+    "subtitle": "subtitles.aeroportals.warp.loop",
+    "sounds": [
+      "aeroportals:warp/ember_maw/loop"
+    ]
+  },
+  "warp.ember_maw.tunnel": {
+    "subtitle": "subtitles.aeroportals.warp.tunnel",
+    "sounds": [
+      "aeroportals:warp/ember_maw/tunnel"
+    ]
+  },
+  "warp.clockwork_iris.open": {
+    "subtitle": "subtitles.aeroportals.warp.open",
+    "sounds": [
+      "aeroportals:warp/clockwork_iris/open"
+    ]
+  },
+  "warp.clockwork_iris.loop": {
+    "subtitle": "subtitles.aeroportals.warp.loop",
+    "sounds": [
+      "aeroportals:warp/clockwork_iris/loop"
+    ]
+  },
+  "warp.clockwork_iris.tunnel": {
+    "subtitle": "subtitles.aeroportals.warp.tunnel",
+    "sounds": [
+      "aeroportals:warp/clockwork_iris/tunnel"
+    ]
+  },
+  "warp.mirror_pool.open": {
+    "subtitle": "subtitles.aeroportals.warp.open",
+    "sounds": [
+      "aeroportals:warp/mirror_pool/open"
+    ]
+  },
+  "warp.mirror_pool.loop": {
+    "subtitle": "subtitles.aeroportals.warp.loop",
+    "sounds": [
+      "aeroportals:warp/mirror_pool/loop"
+    ]
+  },
+  "warp.mirror_pool.tunnel": {
+    "subtitle": "subtitles.aeroportals.warp.tunnel",
+    "sounds": [
+      "aeroportals:warp/mirror_pool/tunnel"
+    ]
+  },
+  "warp.storm_eye.open": {
+    "subtitle": "subtitles.aeroportals.warp.open",
+    "sounds": [
+      "aeroportals:warp/storm_eye/open"
+    ]
+  },
+  "warp.storm_eye.loop": {
+    "subtitle": "subtitles.aeroportals.warp.loop",
+    "sounds": [
+      "aeroportals:warp/storm_eye/loop"
+    ]
+  },
+  "warp.storm_eye.tunnel": {
+    "subtitle": "subtitles.aeroportals.warp.tunnel",
+    "sounds": [
+      "aeroportals:warp/storm_eye/tunnel"
+    ]
+  },
+  "warp.aether_halo.open": {
+    "subtitle": "subtitles.aeroportals.warp.open",
+    "sounds": [
+      "aeroportals:warp/aether_halo/open"
+    ]
+  },
+  "warp.aether_halo.loop": {
+    "subtitle": "subtitles.aeroportals.warp.loop",
+    "sounds": [
+      "aeroportals:warp/aether_halo/loop"
+    ]
+  },
+  "warp.aether_halo.tunnel": {
+    "subtitle": "subtitles.aeroportals.warp.tunnel",
+    "sounds": [
+      "aeroportals:warp/aether_halo/tunnel"
+    ]
+  },
+  "warp.hex_lattice.open": {
+    "subtitle": "subtitles.aeroportals.warp.open",
+    "sounds": [
+      "aeroportals:warp/hex_lattice/open"
+    ]
+  },
+  "warp.hex_lattice.loop": {
+    "subtitle": "subtitles.aeroportals.warp.loop",
+    "sounds": [
+      "aeroportals:warp/hex_lattice/loop"
+    ]
+  },
+  "warp.hex_lattice.tunnel": {
+    "subtitle": "subtitles.aeroportals.warp.tunnel",
+    "sounds": [
+      "aeroportals:warp/hex_lattice/tunnel"
+    ]
+  },
+  "warp.rune_rings.open": {
+    "subtitle": "subtitles.aeroportals.warp.open",
+    "sounds": [
+      "aeroportals:warp/rune_rings/open"
+    ]
+  },
+  "warp.rune_rings.loop": {
+    "subtitle": "subtitles.aeroportals.warp.loop",
+    "sounds": [
+      "aeroportals:warp/rune_rings/loop"
+    ]
+  },
+  "warp.rune_rings.tunnel": {
+    "subtitle": "subtitles.aeroportals.warp.tunnel",
+    "sounds": [
+      "aeroportals:warp/rune_rings/tunnel"
+    ]
+  },
+  "warp.sculk_pulse.open": {
+    "subtitle": "subtitles.aeroportals.warp.open",
+    "sounds": [
+      "aeroportals:warp/sculk_pulse/open"
+    ]
+  },
+  "warp.sculk_pulse.loop": {
+    "subtitle": "subtitles.aeroportals.warp.loop",
+    "sounds": [
+      "aeroportals:warp/sculk_pulse/loop"
+    ]
+  },
+  "warp.sculk_pulse.tunnel": {
+    "subtitle": "subtitles.aeroportals.warp.tunnel",
+    "sounds": [
+      "aeroportals:warp/sculk_pulse/tunnel"
+    ]
+  },
+  "warp.event_horizon.open": {
+    "subtitle": "subtitles.aeroportals.warp.open",
+    "sounds": [
+      "aeroportals:warp/event_horizon/open"
+    ]
+  },
+  "warp.event_horizon.loop": {
+    "subtitle": "subtitles.aeroportals.warp.loop",
+    "sounds": [
+      "aeroportals:warp/event_horizon/loop"
+    ]
+  },
+  "warp.event_horizon.tunnel": {
+    "subtitle": "subtitles.aeroportals.warp.tunnel",
+    "sounds": [
+      "aeroportals:warp/event_horizon/tunnel"
+    ]
+  },
+  "warp.ender_veil.open": {
+    "subtitle": "subtitles.aeroportals.warp.open",
+    "sounds": [
+      "aeroportals:warp/ender_veil/open"
+    ]
+  },
+  "warp.ender_veil.loop": {
+    "subtitle": "subtitles.aeroportals.warp.loop",
+    "sounds": [
+      "aeroportals:warp/ender_veil/loop"
+    ]
+  },
+  "warp.ender_veil.tunnel": {
+    "subtitle": "subtitles.aeroportals.warp.tunnel",
+    "sounds": [
+      "aeroportals:warp/ender_veil/tunnel"
+    ]
+  },
+  "warp.twilight_rift.open": {
+    "subtitle": "subtitles.aeroportals.warp.open",
+    "sounds": [
+      "aeroportals:warp/twilight_rift/open"
+    ]
+  },
+  "warp.twilight_rift.loop": {
+    "subtitle": "subtitles.aeroportals.warp.loop",
+    "sounds": [
+      "aeroportals:warp/twilight_rift/loop"
+    ]
+  },
+  "warp.twilight_rift.tunnel": {
+    "subtitle": "subtitles.aeroportals.warp.tunnel",
+    "sounds": [
+      "aeroportals:warp/twilight_rift/tunnel"
+    ]
+  }
+}

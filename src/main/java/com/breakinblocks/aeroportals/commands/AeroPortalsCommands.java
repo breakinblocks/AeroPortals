@@ -256,6 +256,7 @@ public final class AeroPortalsCommands {
                 Ae2SpatialCompat.isAvailable());
         sendMethod(source, "dimension_stack", TravelMethods.isEnabled(TravelMethods.DIMENSION_STACK),
                 SpdStackCompat.isAvailable() || ForgivingWorldCompat.isAvailable());
+        sendMethod(source, "warp_drive", TravelMethods.isEnabled(TravelMethods.WARP_DRIVE), true);
 
         source.sendSuccess(() -> Component.literal("inactive means the mod or script that provides it is not present")
                 .withStyle(ChatFormatting.DARK_GRAY), false);

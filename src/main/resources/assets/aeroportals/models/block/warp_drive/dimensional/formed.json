@@ -1,0 +1,18 @@
+{
+  "loader": "neoforge:composite",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "aeroportals:block/warp_drive/dimensional/casing"
+  },
+  "children": {
+    "frame": {
+      "parent": "aeroportals:block/warp_drive/dimensional/frame"
+    },
+    "column": {
+      "parent": "aeroportals:block/warp_drive/dimensional/column"
+    },
+    "glass": {
+      "parent": "aeroportals:block/warp_drive/dimensional/glass"
+    }
+  }
+}

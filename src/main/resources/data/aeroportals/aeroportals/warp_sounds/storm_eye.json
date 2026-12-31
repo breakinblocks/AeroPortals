@@ -1,0 +1,22 @@
+{
+  "open": {
+    "sound": "aeroportals:warp.storm_eye.open",
+    "range": 128
+  },
+  "portal_loop": {
+    "sound": "aeroportals:warp.storm_eye.loop",
+    "volume": 0.8,
+    "range": 48
+  },
+  "close": {
+    "sound": "aeroportals:warp.close",
+    "pitch": 0.78,
+    "range": 96
+  },
+  "tunnel": "aeroportals:warp.storm_eye.tunnel",
+  "arrive": {
+    "sound": "aeroportals:warp.arrive",
+    "pitch": 0.78,
+    "range": 128
+  }
+}

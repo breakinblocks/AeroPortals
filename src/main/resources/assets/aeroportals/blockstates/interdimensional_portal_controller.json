@@ -1,0 +1,64 @@
+{
+  "variants": {
+    "active=false,facing=north,formed=false": {
+      "model": "aeroportals:block/interdimensional_portal_controller"
+    },
+    "active=false,facing=north,formed=true": {
+      "model": "aeroportals:block/warp_drive/interdimensional/formed"
+    },
+    "active=true,facing=north,formed=false": {
+      "model": "aeroportals:block/interdimensional_portal_controller"
+    },
+    "active=true,facing=north,formed=true": {
+      "model": "aeroportals:block/warp_drive/interdimensional/formed_active"
+    },
+    "active=false,facing=east,formed=false": {
+      "model": "aeroportals:block/interdimensional_portal_controller",
+      "y": 90
+    },
+    "active=false,facing=east,formed=true": {
+      "model": "aeroportals:block/warp_drive/interdimensional/formed",
+      "y": 90
+    },
+    "active=true,facing=east,formed=false": {
+      "model": "aeroportals:block/interdimensional_portal_controller",
+      "y": 90
+    },
+    "active=true,facing=east,formed=true": {
+      "model": "aeroportals:block/warp_drive/interdimensional/formed_active",
+      "y": 90
+    },
+    "active=false,facing=south,formed=false": {
+      "model": "aeroportals:block/interdimensional_portal_controller",
+      "y": 180
+    },
+    "active=false,facing=south,formed=true": {
+      "model": "aeroportals:block/warp_drive/interdimensional/formed",
+      "y": 180
+    },
+    "active=true,facing=south,formed=false": {
+      "model": "aeroportals:block/interdimensional_portal_controller",
+      "y": 180
+    },
+    "active=true,facing=south,formed=true": {
+      "model": "aeroportals:block/warp_drive/interdimensional/formed_active",
+      "y": 180
+    },
+    "active=false,facing=west,formed=false": {
+      "model": "aeroportals:block/interdimensional_portal_controller",
+      "y": 270
+    },
+    "active=false,facing=west,formed=true": {
+      "model": "aeroportals:block/warp_drive/interdimensional/formed",
+      "y": 270
+    },
+    "active=true,facing=west,formed=false": {
+      "model": "aeroportals:block/interdimensional_portal_controller",
+      "y": 270
+    },
+    "active=true,facing=west,formed=true": {
+      "model": "aeroportals:block/warp_drive/interdimensional/formed_active",
+      "y": 270
+    }
+  }
+}

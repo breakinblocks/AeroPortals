@@ -1,0 +1,41 @@
+{
+  "charge_loop": {
+    "sound": "aeroportals:warp.charge",
+    "volume": 0.6,
+    "pitch": [
+      0.6,
+      1.4
+    ],
+    "range": 32
+  },
+  "ready": {
+    "sound": "aeroportals:warp.ready",
+    "range": 32
+  },
+  "countdown": {
+    "sound": "aeroportals:warp.countdown",
+    "range": 48
+  },
+  "open": {
+    "sound": "aeroportals:warp.clockwork_iris.open",
+    "range": 128
+  },
+  "portal_loop": {
+    "sound": "aeroportals:warp.clockwork_iris.loop",
+    "volume": 0.8,
+    "range": 48
+  },
+  "close": {
+    "sound": "aeroportals:warp.close",
+    "range": 96
+  },
+  "tunnel": "aeroportals:warp.clockwork_iris.tunnel",
+  "arrive": {
+    "sound": "aeroportals:warp.arrive",
+    "range": 128
+  },
+  "fizzle": {
+    "sound": "aeroportals:warp.fizzle",
+    "range": 64
+  }
+}

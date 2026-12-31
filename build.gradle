@@ -154,6 +154,8 @@ dependencies {
 	localRuntime("com.hollingsworth.ars_nouveau:ars_nouveau-1.21.1:5.11.5.1336") { transitive = false }
 	localRuntime("software.bernie.geckolib:geckolib-neoforge-1.21.1:4.8.4") { transitive = false }
 	localRuntime("top.theillusivec4.curios:curios-neoforge:9.5.1+1.21.1") { transitive = false }
+	compileOnly("mezz.jei:jei-1.21.1-common-api:19.27.0.340") { transitive = false }
+	compileOnly("mezz.jei:jei-1.21.1-neoforge-api:19.27.0.340") { transitive = false }
 	localRuntime("mezz.jei:jei-1.21.1-neoforge:19.27.0.340") { transitive = false }
 
 	localRuntime("maven.modrinth:aether:1.21.1-1.5.10-neoforge") { transitive = false }

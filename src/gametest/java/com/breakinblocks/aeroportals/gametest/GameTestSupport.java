@@ -68,4 +68,12 @@ public final class GameTestSupport {
             AeroPortals.LOGGER.info("[AeroPortals/test] removed {} ship(s) left over from earlier tests", removed);
         }
     }
+
+    static void waitOneRealTick() {
+        try {
+            Thread.sleep(50);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
 }

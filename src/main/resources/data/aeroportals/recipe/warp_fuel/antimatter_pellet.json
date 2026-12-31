@@ -1,0 +1,13 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mekanism"
+    }
+  ],
+  "type": "aeroportals:warp_fuel",
+  "ingredient": {
+    "item": "mekanism:pellet_antimatter"
+  },
+  "units": 10000
+}

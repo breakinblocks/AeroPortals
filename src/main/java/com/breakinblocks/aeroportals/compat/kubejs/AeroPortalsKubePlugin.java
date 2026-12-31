@@ -3,6 +3,7 @@ package com.breakinblocks.aeroportals.compat.kubejs;
 import com.breakinblocks.aeroportals.AeroPortals;
 import com.breakinblocks.aeroportals.api.SubLevelPreTransferEvent;
 import com.breakinblocks.aeroportals.api.SubLevelTransferEvent;
+import com.breakinblocks.aeroportals.api.WarpCostEvent;
 import dev.latvian.mods.kubejs.event.EventGroupRegistry;
 import dev.latvian.mods.kubejs.event.EventResult;
 import dev.latvian.mods.kubejs.plugin.KubeJSPlugin;
@@ -26,6 +27,7 @@ public class AeroPortalsKubePlugin implements KubeJSPlugin {
     public void init() {
         NeoForge.EVENT_BUS.addListener(AeroPortalsKubePlugin::onPreTransfer);
         NeoForge.EVENT_BUS.addListener(AeroPortalsKubePlugin::onTransfer);
+        NeoForge.EVENT_BUS.addListener(AeroPortalsKubePlugin::onWarpCost);
         AeroPortals.LOGGER.debug("[AeroPortals] KubeJS plugin loaded; AeroPortalsEvents and the AeroPortals binding are available");
     }
 
@@ -43,6 +45,11 @@ public class AeroPortalsKubePlugin implements KubeJSPlugin {
         if (result.interruptFalse()) {
             event.cancel("cancelled by a KubeJS script");
         }
+    }
+
+    private static void onWarpCost(WarpCostEvent event) {
+        if (!AeroPortalsKubeEvents.WARP_COST.hasListeners()) return;
+        AeroPortalsKubeEvents.WARP_COST.post(ScriptType.SERVER, new WarpCostKubeEvent(event));
     }
 
     private static void onTransfer(SubLevelTransferEvent event) {

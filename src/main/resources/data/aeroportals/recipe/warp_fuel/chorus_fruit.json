@@ -1,0 +1,7 @@
+{
+  "type": "aeroportals:warp_fuel",
+  "ingredient": {
+    "item": "minecraft:chorus_fruit"
+  },
+  "units": 20
+}

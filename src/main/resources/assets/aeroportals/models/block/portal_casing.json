@@ -1,0 +1,7 @@
+{
+ "parent": "minecraft:block/cube_column",
+ "textures": {
+  "side": "aeroportals:block/portal_casing_side",
+  "end": "aeroportals:block/portal_casing_top"
+ }
+}
