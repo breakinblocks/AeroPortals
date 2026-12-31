@@ -88,6 +88,10 @@ Cancelling a jump, or finding the arrival spot blocked, costs nothing. Losing ro
 
 Prefer less movement on screen? The client config has options for reduced motion, camera shake, flashes, particles, the tunnel sound and the view through portals.
 
+### ComputerCraft
+
+With [CC: Tweaked](https://www.curseforge.com/minecraft/mc-mods/cc-tweaked) installed, computers can pick a public beacon, charge and jump, and can tell when a ship is arriving at a beacon. See `docs/COMPUTERCRAFT.md`.
+
 ### For pack makers
 
 Rotation, fuel and FE can each be turned on or off, for each controller. Datapacks can add fuels, make a dimension need an item in the controller, and choose the look and sounds of each trip. See `docs/PORTAL_CONTROLLERS.md`, and `docs/KUBEJS.md` for scripts.
@@ -174,6 +178,7 @@ AeroPortals adds blocks and items, so the server and every player need it instal
 | [Applied Energistics 2](https://www.curseforge.com/minecraft/mc-mods/applied-energistics-2) | 19.2+ | optional |
 | [Stackable Planar Dimensions](https://www.curseforge.com/minecraft/mc-mods/stackable-planar-dimensions) | 1.9+ | optional |
 | [Forgiving World](https://www.curseforge.com/minecraft/mc-mods/forgiving-world) | 4.7+ | optional |
+| [CC: Tweaked](https://www.curseforge.com/minecraft/mc-mods/cc-tweaked) | 1.115+ | optional |
 | [Create: Teleporters](https://www.curseforge.com/minecraft/mc-mods/create-teleporters) | 2.0.2+ | optional |
 | [Create: Ender Gateway](https://modrinth.com/mod/create-ender-gateway) | 1.1+ | optional |
 
@@ -212,6 +217,7 @@ The controller settings that change the most for players:
 | `rotation.enabled` | `true` | Need Create rotation to charge. Ignored when Create is not installed. |
 | `fuel.enabled` | `true` | Need fuel for each trip. |
 | `fe.enabled` | `false` | Need FE for each trip. |
+| `computer_control` | `true` | Let ComputerCraft computers use this controller. When off, they can only read it. |
 | `coils.enabled` | `true` | Limit how heavy a ship can be without Field Coils. |
 | `failure_mode` | `FIZZLE` | What happens when a jump fails during the countdown: `NONE` costs nothing, `FIZZLE` uses a quarter of the fuel, `EXPLODE` also sets off an explosion at the controller. |
 | `max_distance` | `0` | Longest trip in blocks. `0` means no limit. |

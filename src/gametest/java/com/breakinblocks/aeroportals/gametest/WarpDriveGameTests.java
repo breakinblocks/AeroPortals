@@ -966,7 +966,7 @@ public final class WarpDriveGameTests {
         helper.succeed();
     }
 
-    private static UUID[] readyShips(GameTestHelper helper, GameTestSequence sequence, Block block, List<BlockPos> cores, UUID target, ServerPlayer pilot) {
+    static UUID[] readyShips(GameTestHelper helper, GameTestSequence sequence, Block block, List<BlockPos> cores, UUID target, ServerPlayer pilot) {
         ServerLevel level = helper.getLevel();
         UUID[] ids = new UUID[cores.size()];
         for (BlockPos core : cores) build(level, core, block, Direction.NORTH);
@@ -1580,7 +1580,7 @@ public final class WarpDriveGameTests {
         return level.getBlockState(pos).getAnalogOutputSignal(level, pos);
     }
 
-    private static void prepare(GameTestHelper helper, boolean rotation, boolean fuel, boolean energy) {
+    static void prepare(GameTestHelper helper, boolean rotation, boolean fuel, boolean energy) {
         GameTestSupport.isolate(helper);
         GameTestSupport.runAtGameSpeed();
         for (WarpDriveConfig config : List.of(AeroPortalsConfig.DIMENSIONAL_DRIVE, AeroPortalsConfig.INTERDIMENSIONAL_DRIVE)) {
@@ -1603,11 +1603,11 @@ public final class WarpDriveGameTests {
         ChunkPos.rangeClosed(new ChunkPos(centre), 1).forEach(chunk -> level.setChunkForced(chunk.x, chunk.z, loaded));
     }
 
-    private static ServerPlayer pilot(ServerLevel level) {
+    static ServerPlayer pilot(ServerLevel level) {
         return FakePlayerFactory.getMinecraft(level);
     }
 
-    private static UUID beacon(ServerLevel level, BlockPos pos, ServerPlayer owner) {
+    static UUID beacon(ServerLevel level, BlockPos pos, ServerPlayer owner) {
         level.setBlockAndUpdate(pos, ModBlocks.BEACON.get().defaultBlockState());
         WarpBeaconBlockEntity beacon = (WarpBeaconBlockEntity) level.getBlockEntity(pos);
         beacon.placedBy(owner, null);
@@ -1615,12 +1615,12 @@ public final class WarpDriveGameTests {
         return beacon.id();
     }
 
-    private static void makePrivate(ServerLevel level, UUID id, ServerPlayer owner) {
+    static void makePrivate(ServerLevel level, UUID id, ServerPlayer owner) {
         ((WarpBeaconBlockEntity) level.getBlockEntity(WarpBeacons.get(level.getServer()).find(id).pos())).edit(owner, "", false);
         if (WarpBeacons.get(level.getServer()).find(id).open()) throw new IllegalStateException("Beacon was not made private");
     }
 
-    private static void build(ServerLevel level, BlockPos core, Block block, Direction facing) {
+    static void build(ServerLevel level, BlockPos core, Block block, Direction facing) {
         level.setBlockAndUpdate(core, block.defaultBlockState().setValue(WarpCoreBlock.FACING, facing));
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
@@ -1629,13 +1629,13 @@ public final class WarpDriveGameTests {
         }
     }
 
-    private static List<BlockPos> parts(BlockPos core) {
+    static List<BlockPos> parts(BlockPos core) {
         List<BlockPos> parts = new ArrayList<>();
         for (BlockPos pos : BlockPos.betweenClosed(core.offset(-1, 0, -1), core.offset(1, 1, 1))) parts.add(pos.immutable());
         return parts;
     }
 
-    private static BoundingBox3i bounds(BlockPos core) {
+    static BoundingBox3i bounds(BlockPos core) {
         return new BoundingBox3i(core.getX() - 3, core.getY() - 1, core.getZ() - 3, core.getX() + 3, core.getY() + 3, core.getZ() + 3);
     }
 
@@ -1655,7 +1655,7 @@ public final class WarpDriveGameTests {
         return ((WarpCoreHolder) level.getBlockEntity(core)).drive();
     }
 
-    private static WarpDrive driveOf(ServerLevel level, UUID ship) {
+    static WarpDrive driveOf(ServerLevel level, UUID ship) {
         return drive(level, coreOn(level, ship(level, ship)));
     }
 
@@ -1679,7 +1679,7 @@ public final class WarpDriveGameTests {
         drive.fuelSlots().setStackInSlot(WarpDrive.FUEL_SLOT, new ItemStack((Item) Items.ENDER_PEARL, pearls));
     }
 
-    private static ServerSubLevel ship(ServerLevel level, UUID id) {
+    static ServerSubLevel ship(ServerLevel level, UUID id) {
         return (ServerSubLevel) SubLevelContainer.getContainer(level).getSubLevel(id);
     }
 

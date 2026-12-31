@@ -14,6 +14,7 @@ import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -93,10 +94,11 @@ public final class GameTestSupport {
     }
 
     static void waitOneRealTick() {
-        try {
-            Thread.sleep(50);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+        long end = System.nanoTime() + REAL_TICK_NANOS;
+        while (System.nanoTime() < end) {
+            boolean worked = false;
+            for (ServerLevel level : ServerLifecycleHooks.getCurrentServer().getAllLevels()) worked |= level.getChunkSource().pollTask();
+            if (!worked) LockSupport.parkNanos(100_000L);
         }
     }
 }

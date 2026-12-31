@@ -15,9 +15,22 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public final class WarpBeaconBlockEntity extends BlockEntity {
+    public enum Traffic {
+        INCOMING,
+        ARRIVED,
+        CANCELLED
+    }
+
+    @FunctionalInterface
+    public interface TrafficListener {
+        void report(Traffic traffic, UUID ship, String shipName, double seconds);
+    }
+
     public static final int MAX_NAME = 32;
     private static final int REFRESH_TICKS = 40;
     private static final UUID NOBODY = new UUID(0, 0);
@@ -27,6 +40,7 @@ public final class WarpBeaconBlockEntity extends BlockEntity {
     private String name = "";
     private boolean open = true;
     private int age;
+    private final List<TrafficListener> trafficListeners = new CopyOnWriteArrayList<>();
 
     public WarpBeaconBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.BEACON.get(), pos, state);
@@ -41,6 +55,26 @@ public final class WarpBeaconBlockEntity extends BlockEntity {
         if (customName != null) this.name = clean(customName.getString());
         setChanged();
         register();
+    }
+
+    public String publicName() {
+        return this.open ? displayName() : null;
+    }
+
+    public boolean open() {
+        return this.open;
+    }
+
+    public void addTrafficListener(TrafficListener listener) {
+        this.trafficListeners.add(listener);
+    }
+
+    public void removeTrafficListener(TrafficListener listener) {
+        this.trafficListeners.remove(listener);
+    }
+
+    void report(Traffic traffic, UUID ship, String shipName, double seconds) {
+        this.trafficListeners.forEach(listener -> listener.report(traffic, ship, shipName, seconds));
     }
 
     void tick() {

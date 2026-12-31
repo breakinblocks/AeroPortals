@@ -17,6 +17,7 @@ public final class WarpDriveConfig {
 
     public final ModConfigSpec.BooleanValue enabled;
     public final ModConfigSpec.BooleanValue allowSameDimension;
+    public final ModConfigSpec.BooleanValue computerControl;
     public final ModConfigSpec.BooleanValue rotationEnabled;
     public final ModConfigSpec.DoubleValue minRpm;
     public final ModConfigSpec.DoubleValue baseStress;
@@ -52,6 +53,10 @@ public final class WarpDriveConfig {
                 ? builder.comment("If true, this drive can also travel within one dimension, so it replaces the dimensional drive. If false, it only travels between dimensions.")
                         .define("allow_same_dimension", true)
                 : null;
+
+        computerControl = builder
+                .comment("If true, ComputerCraft computers can pick a beacon, charge, jump and cancel. If false, they can only read the drive.")
+                .define("computer_control", true);
 
         builder.push("rotation");
         rotationEnabled = builder

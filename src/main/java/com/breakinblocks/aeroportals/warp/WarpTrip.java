@@ -64,6 +64,10 @@ public record WarpTrip(ServerLevel source, ServerSubLevel ship, List<ServerSubLe
         return UUID.nameUUIDFromBytes(("aeroportals/dimension/" + dimension.location()).getBytes(StandardCharsets.UTF_8));
     }
 
+    public static boolean isMarked(WarpBeacons.Beacon beacon) {
+        return !beacon.id().equals(idFor(beacon.dimension()));
+    }
+
     public static List<WarpBeacons.Beacon> unmarkedDestinations(ServerLevel source, WarpTier tier) {
         WarpDriveConfig config = tier.config();
         if (!config.beaconOptional()) return List.of();
@@ -131,7 +135,7 @@ public record WarpTrip(ServerLevel source, ServerSubLevel ship, List<ServerSubLe
         if (box == null) return Plan.refuse("not_aboard");
         if (Math.max(box.getXsize(), box.getZsize()) > MAX_FOOTPRINT) return Plan.refuse("too_wide", MAX_FOOTPRINT);
 
-        boolean marked = !beacon.id().equals(idFor(beacon.dimension()));
+        boolean marked = isMarked(beacon);
         double scale = DimensionType.getTeleportationScale(source.dimensionType(), destination.dimensionType());
         BlockPos place = marked ? beacon.pos() : matchingPosition(box, scale, destination);
         Vec3 from = box.getCenter();

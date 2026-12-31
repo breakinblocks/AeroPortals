@@ -1,6 +1,7 @@
 package com.breakinblocks.aeroportals.registry;
 
 import com.breakinblocks.aeroportals.AeroPortals;
+import com.breakinblocks.aeroportals.compat.computercraft.ComputerCraftCompat;
 import com.breakinblocks.aeroportals.compat.create.CreateDriveCompat;
 import com.breakinblocks.aeroportals.warp.WarpCoreHolder;
 import com.breakinblocks.aeroportals.warp.WarpDrive;
@@ -15,6 +16,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.capabilities.BlockCapability;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
@@ -56,13 +58,18 @@ public final class ModRegistries {
         ModRecipes.SERIALIZERS.register(bus);
         TABS.register(bus);
         bus.addListener(ModRegistries::registerCapabilities);
+        if (ModList.get().isLoaded("computercraft")) bus.addListener(ComputerCraftCompat::registerCapabilities);
     }
 
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {
-        Block[] blocks = {ModBlocks.DIMENSIONAL_CORE.get(), ModBlocks.INTERDIMENSIONAL_CORE.get(), ModBlocks.CASING.get(), ModBlocks.DRIVE_PART.get()};
+        Block[] blocks = driveBlocks();
         input(event, Capabilities.ItemHandler.BLOCK, blocks, drive -> drive.itemInput);
         input(event, Capabilities.FluidHandler.BLOCK, blocks, drive -> drive.fluidInput);
         input(event, Capabilities.EnergyStorage.BLOCK, blocks, drive -> drive.energyInput);
+    }
+
+    public static Block[] driveBlocks() {
+        return new Block[] {ModBlocks.DIMENSIONAL_CORE.get(), ModBlocks.INTERDIMENSIONAL_CORE.get(), ModBlocks.CASING.get(), ModBlocks.DRIVE_PART.get()};
     }
 
     private static <T, C> void input(RegisterCapabilitiesEvent event, BlockCapability<T, C> capability, Block[] blocks,
@@ -73,7 +80,7 @@ public final class ModRegistries {
         }, blocks);
     }
 
-    private static WarpDrive driveFor(Level level, BlockPos pos, BlockState state) {
+    public static WarpDrive driveFor(Level level, BlockPos pos, BlockState state) {
         BlockPos core = pos;
         if (state.getBlock() instanceof WarpPart part) {
             if (!part.isFormed(state)) return null;
