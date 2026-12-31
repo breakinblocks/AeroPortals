@@ -5,7 +5,7 @@ Everything here is done with config files, datapacks and resource packs. For scr
 
 ## Config
 
-Each controller has its own section in the world's `serverconfig/aeroportals-server.toml`: rotation, FE, fuel, costs,
+Each controller has its own section in `config/aeroportals-server.toml`: rotation, FE, fuel, costs,
 Field Coils, failure mode, times, range, artifact slots and blocked dimensions. Rotation, FE and fuel can each be
 turned off, in any combination. JEI shows the current values of the ones that are on.
 
