@@ -1,0 +1,238 @@
+{
+ "ambientocclusion": false,
+ "render_type": "minecraft:translucent",
+ "textures": {
+  "glass": "aeroportals:block/warp_drive/interdimensional/glass",
+  "particle": "aeroportals:block/warp_drive/interdimensional/glass"
+ },
+ "elements": [
+  {
+   "name": "glass_0",
+   "from": [
+    5,
+    19,
+    1
+   ],
+   "to": [
+    11,
+    27,
+    2
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      6,
+      8
+     ],
+     "texture": "#glass"
+    }
+   }
+  },
+  {
+   "name": "glass_1",
+   "from": [
+    5,
+    19,
+    1
+   ],
+   "to": [
+    11,
+    27,
+    2
+   ],
+   "rotation": {
+    "origin": [
+     8,
+     8,
+     8
+    ],
+    "axis": "y",
+    "angle": 45
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      6,
+      8
+     ],
+     "texture": "#glass"
+    }
+   }
+  },
+  {
+   "name": "glass_2",
+   "from": [
+    1,
+    19,
+    5
+   ],
+   "to": [
+    2,
+    27,
+    11
+   ],
+   "faces": {
+    "west": {
+     "uv": [
+      0,
+      0,
+      6,
+      8
+     ],
+     "texture": "#glass"
+    }
+   }
+  },
+  {
+   "name": "glass_3",
+   "from": [
+    1,
+    19,
+    5
+   ],
+   "to": [
+    2,
+    27,
+    11
+   ],
+   "rotation": {
+    "origin": [
+     8,
+     8,
+     8
+    ],
+    "axis": "y",
+    "angle": 45
+   },
+   "faces": {
+    "west": {
+     "uv": [
+      0,
+      0,
+      6,
+      8
+     ],
+     "texture": "#glass"
+    }
+   }
+  },
+  {
+   "name": "glass_4",
+   "from": [
+    5,
+    19,
+    14
+   ],
+   "to": [
+    11,
+    27,
+    15
+   ],
+   "faces": {
+    "south": {
+     "uv": [
+      0,
+      0,
+      6,
+      8
+     ],
+     "texture": "#glass"
+    }
+   }
+  },
+  {
+   "name": "glass_5",
+   "from": [
+    14,
+    19,
+    5
+   ],
+   "to": [
+    15,
+    27,
+    11
+   ],
+   "rotation": {
+    "origin": [
+     8,
+     8,
+     8
+    ],
+    "axis": "y",
+    "angle": -45
+   },
+   "faces": {
+    "east": {
+     "uv": [
+      0,
+      0,
+      6,
+      8
+     ],
+     "texture": "#glass"
+    }
+   }
+  },
+  {
+   "name": "glass_6",
+   "from": [
+    14,
+    19,
+    5
+   ],
+   "to": [
+    15,
+    27,
+    11
+   ],
+   "faces": {
+    "east": {
+     "uv": [
+      0,
+      0,
+      6,
+      8
+     ],
+     "texture": "#glass"
+    }
+   }
+  },
+  {
+   "name": "glass_7",
+   "from": [
+    5,
+    19,
+    1
+   ],
+   "to": [
+    11,
+    27,
+    2
+   ],
+   "rotation": {
+    "origin": [
+     8,
+     8,
+     8
+    ],
+    "axis": "y",
+    "angle": -45
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      6,
+      8
+     ],
+     "texture": "#glass"
+    }
+   }
+  }
+ ]
+}

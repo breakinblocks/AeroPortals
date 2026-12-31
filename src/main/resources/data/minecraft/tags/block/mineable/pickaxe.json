@@ -1,0 +1,9 @@
+{
+  "values": [
+    "aeroportals:dimensional_portal_controller",
+    "aeroportals:interdimensional_portal_controller",
+    "aeroportals:portal_casing",
+    "aeroportals:portal_drive_part",
+    "aeroportals:portal_beacon"
+  ]
+}

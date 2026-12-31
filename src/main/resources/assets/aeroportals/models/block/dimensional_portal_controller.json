@@ -1,0 +1,9 @@
+{
+ "parent": "minecraft:block/orientable_with_bottom",
+ "textures": {
+  "top": "aeroportals:block/dimensional_portal_controller_top",
+  "bottom": "aeroportals:block/portal_casing_top",
+  "side": "aeroportals:block/dimensional_portal_controller_side",
+  "front": "aeroportals:block/dimensional_portal_controller_front"
+ }
+}

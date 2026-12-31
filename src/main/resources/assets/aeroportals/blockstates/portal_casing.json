@@ -1,0 +1,31 @@
+{
+  "variants": {
+    "dx=0,dz=0": {
+      "model": "aeroportals:block/portal_drive_part"
+    },
+    "dx=0,dz=1": {
+      "model": "aeroportals:block/portal_drive_part"
+    },
+    "dx=0,dz=2": {
+      "model": "aeroportals:block/portal_drive_part"
+    },
+    "dx=1,dz=0": {
+      "model": "aeroportals:block/portal_drive_part"
+    },
+    "dx=1,dz=1": {
+      "model": "aeroportals:block/portal_casing"
+    },
+    "dx=1,dz=2": {
+      "model": "aeroportals:block/portal_drive_part"
+    },
+    "dx=2,dz=0": {
+      "model": "aeroportals:block/portal_drive_part"
+    },
+    "dx=2,dz=1": {
+      "model": "aeroportals:block/portal_drive_part"
+    },
+    "dx=2,dz=2": {
+      "model": "aeroportals:block/portal_drive_part"
+    }
+  }
+}

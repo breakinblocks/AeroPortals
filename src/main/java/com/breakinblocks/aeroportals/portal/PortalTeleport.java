@@ -96,7 +96,7 @@ public final class PortalTeleport {
         if (destination == null) return false;
         if (destination.construction() != null && !destination.construction().canBuild(destination.level())) return false;
         boolean moved = executeChainMove(srcLevel, sub, destination.level(), destination.subWorldPos(),
-                destination.validateLanding(), destination.label(), false, destination.exitVelocity());
+                destination.validateLanding(), destination.label(), false, destination.exitVelocity()).moved();
         if (moved && destination.construction() != null && destination.construction().build(destination.level()) == null) {
             AeroPortals.LOGGER.warn("[AeroPortals] ship arrived but destination portal construction was blocked");
         }
@@ -716,10 +716,14 @@ public final class PortalTeleport {
     }
 
     public static boolean teleportSpatial(ServerLevel source, ServerSubLevel sub, ServerLevel destination, Vec3 position, String label) {
-        return executeChainMove(source, sub, destination, position, false, label, true, null);
+        return executeChainMove(source, sub, destination, position, false, label, true, null).moved();
     }
 
-    private static boolean executeChainMove(
+    public static TransferResult warp(ServerLevel source, ServerSubLevel sub, ServerLevel destination, Vec3 position, String label) {
+        return executeChainMove(source, sub, destination, position, true, label, true, null);
+    }
+
+    private static TransferResult executeChainMove(
             ServerLevel srcLevel,
             ServerSubLevel sub,
             ServerLevel dstLevel,
@@ -729,7 +733,7 @@ public final class PortalTeleport {
         return executeChainMove(srcLevel, sub, dstLevel, dstWorld, validateLanding, contextLabel, false, null);
     }
 
-    private static boolean executeChainMove(ServerLevel srcLevel, ServerSubLevel sub, ServerLevel dstLevel,
+    private static TransferResult executeChainMove(ServerLevel srcLevel, ServerSubLevel sub, ServerLevel dstLevel,
                                             Vec3 dstWorld, boolean validateLanding, String contextLabel,
                                             boolean bypassPortalCooldown, UnaryOperator<Vec3> exitVelocity) {
         MinecraftServer server = srcLevel.getServer();
@@ -742,13 +746,13 @@ public final class PortalTeleport {
         for (ServerSubLevel s : chainRaw) {
             if (s.isRemoved() || (!bypassPortalCooldown && PortalCooldown.isOnCooldown(s.getUniqueId(), currentTick))) {
                 AeroPortals.LOGGER.debug("[AeroPortals] group transfer rejected: member {} unavailable or on cooldown", s.getUniqueId());
-                return false;
+                return TransferResult.of(s.isRemoved() ? TransferResult.Status.REJECTED : TransferResult.Status.ON_COOLDOWN);
             }
             chain.add(s);
         }
         if (chain.isEmpty()) {
             AeroPortals.LOGGER.warn("[AeroPortals] {} teleport: chain empty after cooldown filter; aborting", contextLabel);
-            return false;
+            return TransferResult.of(TransferResult.Status.REJECTED);
         }
         if (chain.size() > 1) {
             AeroPortals.LOGGER.debug("[AeroPortals] {} teleport: dependency chain after filter: {} SubLevels will travel together: {}",
@@ -756,13 +760,13 @@ public final class PortalTeleport {
                     chain.stream().map(s -> s.getUniqueId() + "@" + subWorldPos(s.logicalPose())).toList());
         }
 
-        if (!SableBridge.canMoveGroup(srcLevel, dstLevel, chain)) return false;
+        if (!SableBridge.canMoveGroup(srcLevel, dstLevel, chain)) return TransferResult.of(TransferResult.Status.REJECTED);
 
         SubLevelPreTransferEvent preEvent = new SubLevelPreTransferEvent(sub, srcLevel, dstLevel, chain, dstWorld, contextLabel);
         if (NeoForge.EVENT_BUS.post(preEvent).isCanceled()) {
             AeroPortals.LOGGER.debug("[AeroPortals] {} teleport cancelled by a listener{}",
                     contextLabel, preEvent.cancelReason() == null ? "" : ": " + preEvent.cancelReason());
-            return false;
+            return TransferResult.cancelled(preEvent.cancelReason());
         }
         if (!preEvent.destination().equals(dstWorld)) {
             AeroPortals.LOGGER.debug("[AeroPortals] {} teleport destination changed by a listener: {} -> {}",
@@ -793,7 +797,7 @@ public final class PortalTeleport {
                         BlockState state = dstLevel.getBlockState(pos);
                         if (state.getDestroySpeed(dstLevel, pos) < 0 && !isPortalRelated(dstLevel, pos)) {
                             messageAbort(srcLevel, dstLevel, chain, pos, state);
-                            return false;
+                            return TransferResult.blocked(pos);
                         }
                     }
                 }
@@ -825,7 +829,7 @@ public final class PortalTeleport {
                                 contextLabel, pm.sub.getUniqueId(), blockerPos,
                                 blockerState.getBlock(), pm.dstPos);
                         messageAbort(srcLevel, dstLevel, chain, blockerPos, blockerState);
-                        return false;
+                        return TransferResult.blocked(blockerPos);
                     }
                 }
             }
@@ -842,7 +846,7 @@ public final class PortalTeleport {
 
         Map<UUID, SableBridge.Moved> results = SableBridge.moveGroup(srcLevel, dstLevel,
                 plans.stream().map(plan -> new SableBridge.Request(plan.srcSub, plan.dstPos)).toList());
-        if (results.size() != plans.size()) return false;
+        if (results.size() != plans.size()) return TransferResult.of(TransferResult.Status.FAILED);
         if (validateLanding && AeroPortalsConfig.CLEAR_DESTINATION_BLOCKS.get()) {
             for (PendingMove pm : pending) clearLandingSpace(dstLevel, results.get(pm.sub.getUniqueId()).sub(), pm.dstPos, pm.dstPos);
         }
@@ -908,7 +912,8 @@ public final class PortalTeleport {
         AeroPortals.LOGGER.debug("[AeroPortals] {} teleport complete; moved {}/{} sub(s) from chain",
                 contextLabel, moved.size(), plans.size());
         TeleportJournal.completeGroup(server, results.keySet(), srcLevel, dstLevel);
-        return moved.size() == plans.size() && !moved.isEmpty();
+        return TransferResult.of(moved.size() == plans.size() && !moved.isEmpty()
+                ? TransferResult.Status.MOVED : TransferResult.Status.FAILED);
     }
 
     private static void holdUntilShipLoads(ServerPlayer player, ServerSubLevel sub) {
@@ -1119,7 +1124,10 @@ public final class PortalTeleport {
     }
 
     private static int holdRadiusFor(ServerSubLevel sub) {
-        AABB box = AabbUtil.worldAabb(sub);
+        return holdRadiusFor(AabbUtil.worldAabb(sub));
+    }
+
+    public static int holdRadiusFor(AABB box) {
         double halfSpan = Math.max(box.getXsize(), box.getZsize()) / 2.0;
         return (int) Math.ceil((halfSpan + 16.0) / 16.0);
     }
@@ -1206,8 +1214,10 @@ public final class PortalTeleport {
     private static Optional<BlockPos> validateLandingSpace(ServerLevel dstLevel, ServerSubLevel sub, Vec3 srcWorld, Vec3 dstWorld) {
         AABB srcAabb = AabbUtil.worldAabb(sub);
         Vec3 translation = dstWorld.subtract(srcWorld);
-        AABB dstAabb = srcAabb.move(translation);
+        return firstBlocker(dstLevel, srcAabb.move(translation));
+    }
 
+    public static Optional<BlockPos> firstBlocker(ServerLevel dstLevel, AABB dstAabb) {
         int x0 = (int) Math.floor(dstAabb.minX);
         int y0 = (int) Math.floor(dstAabb.minY);
         int z0 = (int) Math.floor(dstAabb.minZ);
@@ -1312,7 +1322,7 @@ public final class PortalTeleport {
         return new Vec3(portalCenter.x, clampedY, portalCenter.z);
     }
 
-    private static Set<ServerPlayer> ridersOfChain(ServerLevel srcLevel, Collection<ServerSubLevel> chain) {
+    public static Set<ServerPlayer> ridersOfChain(ServerLevel srcLevel, Collection<ServerSubLevel> chain) {
         Set<ServerPlayer> result = new HashSet<>();
         for (ServerSubLevel s : chain) {
             AABB subBox = AabbUtil.worldAabb(s).inflate(RIDER_REACQUIRE_MARGIN);

@@ -1,0 +1,7 @@
+{
+  "type": "aeroportals:warp_fuel",
+  "ingredient": {
+    "item": "minecraft:dragon_breath"
+  },
+  "units": 250
+}
