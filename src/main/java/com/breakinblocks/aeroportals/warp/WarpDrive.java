@@ -16,6 +16,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -315,6 +316,10 @@ public final class WarpDrive {
                 stop(overweight(plan.trip()));
                 return;
             }
+            if (otherDriveActive(plan.trip().group())) {
+                stop(Component.translatable("message.aeroportals.drive.other_drive"));
+                return;
+            }
             updateStress(plan.trip());
             showArtifact(plan.trip());
             showCoils(plan.trip());
@@ -352,6 +357,10 @@ public final class WarpDrive {
                 return;
             }
             if (stoppedByWeight(plan.trip())) return;
+            if (otherDriveActive(plan.trip().group())) {
+                backToReady(Component.translatable("message.aeroportals.drive.other_drive"));
+                return;
+            }
             holdArrival(plan.trip());
             play(plan.trip(), WarpSounds.Phase.COUNTDOWN);
             tellRiders(Component.translatable("message.aeroportals.drive.countdown", this.timer / 20));
@@ -400,6 +409,9 @@ public final class WarpDrive {
         WarpBeacons.Beacon found = WarpTrip.findTarget(level(), this.tier, beacon);
         if (found == null || !found.usableBy(player.getUUID())) return;
         this.target = beacon;
+        this.arrival = null;
+        this.arrivalBlocker = null;
+        this.arrivalLoaded = false;
         this.pilot = player.getUUID();
         this.notice = null;
         this.owner.setChanged();
@@ -439,12 +451,23 @@ public final class WarpDrive {
         return false;
     }
 
-    public void jump() {
+    public void jump(ServerPlayer player) {
         if (this.state != State.READY || !isLive()) return;
+        WarpBeacons.Beacon beacon = this.target == null ? null : WarpTrip.findTarget(level(), this.tier, this.target);
+        if (beacon != null && !beacon.usableBy(player.getUUID())) {
+            player.displayClientMessage(Component.translatable("message.aeroportals.drive.beacon_private").withStyle(ChatFormatting.RED), true);
+            return;
+        }
+        jump();
+    }
+
+    public void jump() {
+        if (this.state != State.READY || !isLive() || stoppedByDamage()) return;
         WarpTrip.Plan plan = plan();
         Component problem = plan.problem();
         if (problem == null) problem = shortage(plan.trip());
         if (problem == null && !hasRotation()) problem = Component.translatable("message.aeroportals.drive.need_rotation");
+        if (problem == null && otherDriveActive(plan.trip().group())) problem = Component.translatable("message.aeroportals.drive.other_drive");
         this.notice = problem;
         if (problem != null) return;
         this.timer = this.tier.config().countdownTicks.get();
@@ -456,7 +479,7 @@ public final class WarpDrive {
         setState(State.COUNTDOWN);
         if (this.arrival != null) {
             WarpTrip trip = plan.trip();
-            WarpEffects.begin(trip, this.arrival, this.owner.getBlockState().getValue(WarpCoreBlock.FACING), this.timer, trip.look());
+            WarpEffects.begin(trip, this.arrival, this.owner.getBlockState().getValue(WarpCoreBlock.FACING), this.timer, trip.look(), this::mayKnowTarget);
         }
     }
 
@@ -466,7 +489,7 @@ public final class WarpDrive {
     }
 
     void performJump() {
-        if (this.state != State.COUNTDOWN || !isLive()) return;
+        if (this.state != State.COUNTDOWN || !isLive() || stoppedByDamage()) return;
         WarpTrip.Plan plan = plan();
         if (plan.trip() == null) {
             backToReady(plan.problem());
@@ -479,9 +502,13 @@ public final class WarpDrive {
             backToReady(shortage);
             return;
         }
+        if (otherDriveActive(trip.group())) {
+            backToReady(Component.translatable("message.aeroportals.drive.other_drive"));
+            return;
+        }
         checkArrival(trip);
         if (this.arrival == null) {
-            backToReady(arrivalStatus());
+            backToReady(this.arrivalLoaded ? Component.translatable("message.aeroportals.drive.arrival_blocked_private") : arrivalStatus());
             return;
         }
         var pose = trip.ship().logicalPose().position();
@@ -491,6 +518,19 @@ public final class WarpDrive {
         this.state = State.READY;
         this.owner.setChanged();
         WarpJumps.move(this, trip, this.arrival);
+    }
+
+    private boolean stoppedByDamage() {
+        if (WarpStructure.intact(level(), this.owner.getBlockPos())) return false;
+        WarpStructure.unform(level(), this.owner.getBlockPos());
+        return true;
+    }
+
+    void redirect(Vec3 destination) {
+        if (this.pending == null || this.pending.to().equals(destination)) return;
+        this.pending = new Pending(this.pending.fromDimension(), this.pending.from(), this.pending.toDimension(), destination,
+                this.pending.fuel(), this.pending.energy(), this.pending.toll());
+        this.owner.setChanged();
     }
 
     void finishJump(TransferResult result) {
@@ -506,7 +546,7 @@ public final class WarpDrive {
             case CANCELLED -> result.reason() == null
                     ? Component.translatable("message.aeroportals.drive.stopped")
                     : Component.literal(result.reason());
-            case BLOCKED -> Component.translatable("message.aeroportals.drive.arrival_blocked", result.blocker().toShortString());
+            case BLOCKED -> Component.translatable("message.aeroportals.drive.arrival_blocked_private");
             case REJECTED, ON_COOLDOWN -> Component.translatable("message.aeroportals.drive.rejected");
             default -> Component.translatable("message.aeroportals.drive.failed");
         };
@@ -633,8 +673,20 @@ public final class WarpDrive {
         ServerSubLevel ship = WarpTrip.shipAt(level(), this.owner.getBlockPos());
         if (ship == null) return;
         for (ServerPlayer rider : PortalTeleport.ridersOfChain(level(), PortalTeleport.transferGroup(level(), ship))) {
-            rider.displayClientMessage(message, true);
+            rider.displayClientMessage(mayKnowTarget(rider) ? message : withoutDetails(message), true);
         }
+    }
+
+    private boolean mayKnowTarget(ServerPlayer player) {
+        if (this.target == null) return true;
+        WarpBeacons.Beacon beacon = WarpTrip.findTarget(level(), this.tier, this.target);
+        return beacon != null && beacon.usableBy(player.getUUID());
+    }
+
+    private static Component withoutDetails(Component message) {
+        if (message.getContents() instanceof TranslatableContents text
+                && (text.getKey().startsWith("message.aeroportals.") || text.getKey().startsWith("gui.aeroportals."))) return message;
+        return Component.translatable("message.aeroportals.drive.stopped").withStyle(ChatFormatting.RED);
     }
 
     private void burnFuelItem() {
@@ -661,7 +713,9 @@ public final class WarpDrive {
         if (this.pilot == null) this.pilot = viewer.getUUID();
         WarpTrip.Plan plan = plan();
         this.pilot = planPilot;
-        WarpTrip trip = plan.trip();
+        boolean mayKnow = mayKnowTarget(viewer);
+        WarpTrip trip = mayKnow ? plan.trip() : null;
+        if (!mayKnow) plan = WarpTrip.Plan.refuse(WarpTrip.findTarget(level(), this.tier, this.target) == null ? "beacon_gone" : "beacon_private");
         rows.add(trip == null
                 ? new DriveStatus.Row(plan.problem(), false)
                 : new DriveStatus.Row(Component.translatable("gui.aeroportals.drive.trip", Math.round(trip.distance()),
@@ -683,13 +737,14 @@ public final class WarpDrive {
         if (trip != null && (config.feEnabled.get() || trip.energy() > 0)) {
             rows.add(new DriveStatus.Row(Component.translatable("gui.aeroportals.drive.energy_cost", trip.energy()), this.energy >= trip.energy()));
         }
-        if (this.state == State.CHARGING || this.state == State.READY) {
+        if (mayKnow && (this.state == State.CHARGING || this.state == State.READY)) {
             rows.add(new DriveStatus.Row(arrivalStatus(), this.arrival != null));
         }
         return new DriveStatus(this.state, (float) this.progress, this.timer,
                 this.fuel, config.fuelEnabled.get() ? config.fuelCapacity.get() : -1,
                 this.energy, config.feEnabled.get() ? config.feCapacity.get() : -1,
-                config.artifactSlots.get(), Optional.ofNullable(this.target), Optional.ofNullable(this.notice),
+                config.artifactSlots.get(), Optional.ofNullable(this.target),
+                Optional.ofNullable(this.notice).map(text -> mayKnow ? text : withoutDetails(text)),
                 rows, destinations(viewer));
     }
 

@@ -1,5 +1,6 @@
 package com.breakinblocks.aeroportals.portal;
 
+import com.breakinblocks.aeroportals.net.EffectPayloads;
 import com.breakinblocks.aeroportals.AeroPortals;
 import com.breakinblocks.aeroportals.api.AeroPortalsApi;
 import com.breakinblocks.aeroportals.api.PortalDestination;
@@ -20,6 +21,8 @@ import com.breakinblocks.aeroportals.util.PortalBuilder;
 import com.breakinblocks.aeroportals.util.PortalGeom;
 import com.breakinblocks.aeroportals.util.PortalRect;
 import com.breakinblocks.aeroportals.util.YawMath;
+import com.breakinblocks.aeroportals.warp.WarpJumps;
+import com.breakinblocks.aeroportals.warp.WarpTrip;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.SubLevelHelper;
 import dev.ryanhcode.sable.api.entity.EntitySubLevelUtil;
@@ -54,10 +57,12 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.common.NeoForge;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
+import java.util.LinkedHashMap;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -712,7 +717,22 @@ public final class PortalTeleport {
     }
 
     public static List<ServerSubLevel> transferGroup(ServerLevel source, ServerSubLevel root) {
-        return List.copyOf(SimulatedRopeCompat.withRopePartners(source, SubLevelHelper.getLoadingDependencyChain(root)));
+        Map<UUID, ServerSubLevel> group = new LinkedHashMap<>();
+        Set<UUID> followed = new HashSet<>();
+        Collection<ServerSubLevel> found = List.of(root);
+        boolean grew = true;
+        while (grew) {
+            grew = false;
+            for (ServerSubLevel member : found) {
+                if (!followed.add(member.getUniqueId())) continue;
+                grew = true;
+                for (ServerSubLevel linked : SubLevelHelper.getLoadingDependencyChain(member)) {
+                    group.putIfAbsent(linked.getUniqueId(), linked);
+                }
+            }
+            if (grew) found = SimulatedRopeCompat.withRopePartners(source, List.copyOf(group.values()));
+        }
+        return List.copyOf(group.values());
     }
 
     public static boolean teleportSpatial(ServerLevel source, ServerSubLevel sub, ServerLevel destination, Vec3 position, String label) {
@@ -766,12 +786,16 @@ public final class PortalTeleport {
         if (NeoForge.EVENT_BUS.post(preEvent).isCanceled()) {
             AeroPortals.LOGGER.debug("[AeroPortals] {} teleport cancelled by a listener{}",
                     contextLabel, preEvent.cancelReason() == null ? "" : ": " + preEvent.cancelReason());
-            return TransferResult.cancelled(preEvent.cancelReason());
+            boolean redirectedJump = contextLabel.equals(WarpJumps.LABEL) && !preEvent.destination().equals(dstWorld);
+            return TransferResult.cancelled(redirectedJump ? null : preEvent.cancelReason());
         }
         if (!preEvent.destination().equals(dstWorld)) {
             AeroPortals.LOGGER.debug("[AeroPortals] {} teleport destination changed by a listener: {} -> {}",
                     contextLabel, dstWorld, preEvent.destination());
             dstWorld = preEvent.destination();
+        }
+        if (contextLabel.equals(WarpJumps.LABEL) && WarpTrip.hasLockedOutRider(srcLevel, chain, dstLevel.dimension())) {
+            return TransferResult.of(TransferResult.Status.REJECTED);
         }
         Vec3 translation = dstWorld.subtract(srcWorld);
 
@@ -796,7 +820,7 @@ public final class PortalTeleport {
                             BlockPos.containing(box.maxX - 1e-6, box.maxY - 1e-6, box.maxZ - 1e-6))) {
                         BlockState state = dstLevel.getBlockState(pos);
                         if (state.getDestroySpeed(dstLevel, pos) < 0 && !isPortalRelated(dstLevel, pos)) {
-                            messageAbort(srcLevel, dstLevel, chain, pos, state);
+                            if (!contextLabel.equals(WarpJumps.LABEL)) messageAbort(srcLevel, dstLevel, chain, pos, state);
                             return TransferResult.blocked(pos);
                         }
                     }
@@ -828,7 +852,7 @@ public final class PortalTeleport {
                         AeroPortals.LOGGER.warn("[AeroPortals] {} teleport aborted: landing for sub {} blocked at {} by {} (dstAabb origin {})",
                                 contextLabel, pm.sub.getUniqueId(), blockerPos,
                                 blockerState.getBlock(), pm.dstPos);
-                        messageAbort(srcLevel, dstLevel, chain, blockerPos, blockerState);
+                        if (!contextLabel.equals(WarpJumps.LABEL)) messageAbort(srcLevel, dstLevel, chain, blockerPos, blockerState);
                         return TransferResult.blocked(blockerPos);
                     }
                 }
@@ -844,6 +868,9 @@ public final class PortalTeleport {
             plans.add(new SubMovePlan(pm.sub, pm.srcPos, pm.dstPos, chainRiders, chainEntities));
         }
 
+        for (PendingMove pm : pending) {
+            if (pm.sub == sub) WarpJumps.landingChosen(sub, pm.dstPos);
+        }
         Map<UUID, SableBridge.Moved> results = SableBridge.moveGroup(srcLevel, dstLevel,
                 plans.stream().map(plan -> new SableBridge.Request(plan.srcSub, plan.dstPos)).toList());
         if (results.size() != plans.size()) return TransferResult.of(TransferResult.Status.FAILED);
@@ -922,6 +949,9 @@ public final class PortalTeleport {
         Vector3d deckSpot = sub.logicalPose().transformPositionInverse(
                 new Vector3d(player.getX(), player.getY() + RIDER_HOLD_LIFT, player.getZ()));
         player.connection.send(new ClientboundCustomPayloadPacket(new ClientboundFreezePlayerPacket(sub.getUniqueId(), deckSpot)));
+        if (player.connection.hasChannel(EffectPayloads.HoldRider.TYPE)) {
+            PacketDistributor.sendToPlayer(player, new EffectPayloads.HoldRider(sub.getUniqueId(), new Vec3(deckSpot.x, deckSpot.y, deckSpot.z)));
+        }
     }
 
     private record PendingMove(ServerSubLevel sub, Vec3 srcPos, Vec3 dstPos) {}

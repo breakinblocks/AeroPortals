@@ -3,6 +3,7 @@ package com.breakinblocks.aeroportals.portal;
 import com.breakinblocks.aeroportals.AeroPortals;
 import com.breakinblocks.aeroportals.api.AeroPortalsApi;
 import com.breakinblocks.aeroportals.api.TransferCarrier;
+import com.breakinblocks.aeroportals.mixin.ServerChunkCacheInvoker;
 import com.breakinblocks.aeroportals.api.nbt.NbtFixContext;
 import com.breakinblocks.aeroportals.compat.CreateContraptionCompat;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
@@ -422,7 +423,10 @@ public final class SableBridge {
                 data.uuid(), source.dimension(), dstLevel.dimension(), new BlockPos(deltaX, deltaY, deltaZ),
                 source.worldTranslation(), source.regionMin(), source.regionBlocks()));
 
+        ServerChunkCacheInvoker chunks = (ServerChunkCacheInvoker) dstLevel.getChunkSource();
+        chunks.aeroportals$clearCache();
         ServerSubLevel loaded = SubLevelSerializer.fullyLoad(dstLevel, data);
+        chunks.aeroportals$clearCache();
         if (loaded == null) return null;
         return new Loaded(loaded, new BlockPos(deltaX, deltaY, deltaZ));
     }

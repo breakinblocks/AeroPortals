@@ -78,10 +78,13 @@ public final class ViewMesh implements AutoCloseable {
                             random.setSeed(state.getSeed(pos));
                             for (RenderType type : model.getRenderTypes(state, random, data)) {
                                 pose.pushPose();
-                                pose.translate((sx << 4) + x, (sy << 4) + y, (sz << 4) + z);
-                                renderer.renderBatched(state, pos, level, pose, new Shifted(type == RenderType.translucent() ? clear : solid, 0, 0, 0),
-                                        true, random, data, type);
-                                pose.popPose();
+                                try {
+                                    pose.translate((sx << 4) + x, (sy << 4) + y, (sz << 4) + z);
+                                    renderer.renderBatched(state, pos, level, pose, new Shifted(type == RenderType.translucent() ? clear : solid, 0, 0, 0),
+                                            true, random, data, type);
+                                } finally {
+                                    pose.popPose();
+                                }
                             }
                         } catch (RuntimeException ex) {
                             if (failed++ == 0) AeroPortals.LOGGER.warn("[AeroPortals] could not draw {} in a portal view", state, ex);

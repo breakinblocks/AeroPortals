@@ -12,6 +12,7 @@ import net.neoforged.fml.ModList;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Objects;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -46,6 +47,8 @@ public final class SimulatedRopeCompat {
     private static Object behaviourType;
     private static Method behaviourGet;
     private static Field behaviourOwnedStrand;
+    private static Method behaviourIsAttached;
+    private static Method behaviourAttachedStrand;
 
     private SimulatedRopeCompat() {}
 
@@ -73,6 +76,8 @@ public final class SimulatedRopeCompat {
 
             managerGetOrCreate = managerClass.getMethod("getOrCreate", Level.class);
             managerGetAllStrands = managerClass.getMethod("getAllStrands");
+            behaviourIsAttached = behaviourClass.getMethod("isAttached");
+            behaviourAttachedStrand = behaviourClass.getMethod("getAttachedStrand");
             strandGetUuid = strandClass.getMethod("getUUID");
             strandGetAttachments = strandClass.getMethod("getAttachments");
             strandAddAttachment = strandClass.getMethod("addAttachment", ServerLevel.class, attachmentPointClass, attachmentClass);
@@ -165,6 +170,38 @@ public final class SimulatedRopeCompat {
             }
         }
         return expanded;
+    }
+
+    public static boolean hasMissingPartner(ServerLevel level, Collection<ServerSubLevel> group) {
+        ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
+        if (!isAvailable() || container == null) return false;
+        Set<UUID> ids = new LinkedHashSet<>();
+        for (ServerSubLevel sub : group) ids.add(sub.getUniqueId());
+        for (Object strand : strandsIn(level)) {
+            List<UUID> tied = attachmentsOf(strand).stream().map(AttachmentView::subLevelId).filter(Objects::nonNull).toList();
+            if (tied.stream().noneMatch(ids::contains)) continue;
+            for (UUID id : tied) {
+                if (!(container.getSubLevel(id) instanceof ServerSubLevel partner) || partner.isRemoved()) return true;
+            }
+        }
+        for (ServerSubLevel sub : group) {
+            for (var chunk : sub.getPlot().getLoadedChunks()) {
+                for (BlockEntity be : List.copyOf(chunk.getChunk().getBlockEntities().values())) {
+                    if (hasLostStrand(be)) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasLostStrand(BlockEntity blockEntity) {
+        try {
+            Object behaviour = behaviourGet.invoke(null, blockEntity, behaviourType);
+            return behaviour != null && (Boolean) behaviourIsAttached.invoke(behaviour) && behaviourAttachedStrand.invoke(behaviour) == null;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            AeroPortals.LOGGER.warn("[AeroPortals] could not read the rope on {}: {}", blockEntity.getBlockPos(), e.toString());
+            return false;
+        }
     }
 
     public static UUID strandId(Object strand) {

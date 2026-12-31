@@ -1,5 +1,7 @@
 package com.breakinblocks.aeroportals.warp;
 
+import com.breakinblocks.aeroportals.compat.TwilightForestCompat;
+import com.breakinblocks.aeroportals.compat.SimulatedRopeCompat;
 import com.breakinblocks.aeroportals.api.WarpCostEvent;
 import com.breakinblocks.aeroportals.config.TravelMethods;
 import com.breakinblocks.aeroportals.config.WarpDriveConfig;
@@ -32,6 +34,8 @@ public record WarpTrip(ServerLevel source, ServerSubLevel ship, List<ServerSubLe
                        List<DimensionArtifacts.Rule> artifacts, boolean marked) {
     private static final int ARRIVAL_HEIGHT = 2;
     private static final int MAX_RAISES = 64;
+    private static final int MAX_FOOTPRINT = 512;
+    private static final int HOLD_STEP = 224;
 
     public record Plan(WarpTrip trip, Component problem) {
         static Plan refuse(String key, Object... args) {
@@ -92,6 +96,11 @@ public record WarpTrip(ServerLevel source, ServerSubLevel ship, List<ServerSubLe
                 ? Math.min(ceiling, level.getMinBuildHeight() + level.dimensionType().logicalHeight()) : ceiling;
     }
 
+    public static boolean hasLockedOutRider(ServerLevel source, List<ServerSubLevel> group, ResourceKey<Level> destination) {
+        return destination == TwilightForestCompat.DIMENSION
+                && PortalTeleport.ridersOfChain(source, group).stream().anyMatch(TwilightForestCompat::isLockedOutOfPortal);
+    }
+
     public static Plan plan(ServerLevel source, BlockPos core, WarpTier tier, UUID target, UUID pilot) {
         WarpDriveConfig config = tier.config();
         if (!config.enabled.get() || !TravelMethods.isEnabled(TravelMethods.WARP_DRIVE)) return Plan.refuse("disabled");
@@ -109,6 +118,10 @@ public record WarpTrip(ServerLevel source, ServerSubLevel ship, List<ServerSubLe
         if (config.isBlocked(beacon.dimension().location())) return Plan.refuse("dimension_blocked", dimensionName(beacon.dimension()));
 
         List<ServerSubLevel> group = PortalTeleport.transferGroup(source, ship);
+        if (SimulatedRopeCompat.hasMissingPartner(source, group)) return Plan.refuse("rope_unloaded");
+        if (hasLockedOutRider(source, group, destination.dimension())) {
+            return Plan.refuse("rider_locked", dimensionName(destination.dimension()));
+        }
         AABB box = null;
         for (ServerSubLevel member : group) {
             AabbUtil.ensureBoundsCurrent(member);
@@ -116,6 +129,7 @@ public record WarpTrip(ServerLevel source, ServerSubLevel ship, List<ServerSubLe
             box = box == null ? memberBox : box.minmax(memberBox);
         }
         if (box == null) return Plan.refuse("not_aboard");
+        if (Math.max(box.getXsize(), box.getZsize()) > MAX_FOOTPRINT) return Plan.refuse("too_wide", MAX_FOOTPRINT);
 
         boolean marked = !beacon.id().equals(idFor(beacon.dimension()));
         double scale = DimensionType.getTeleportationScale(source.dimensionType(), destination.dimensionType());
@@ -143,7 +157,7 @@ public record WarpTrip(ServerLevel source, ServerSubLevel ship, List<ServerSubLe
         WarpCostEvent cost = NeoForge.EVENT_BUS.post(new WarpCostEvent(source, destination, ship, List.copyOf(group), place, pilot,
                 tier == WarpTier.INTERDIMENSIONAL, distance, mass, coils.size(), fuel, energy, stress, config.massLimit(coils.size()),
                 look.style(), look.sounds()));
-        if (cost.refusal() != null) return new Plan(null, cost.refusal());
+        if (cost.refusal() != null) return new Plan(null, Component.empty().append(cost.refusal()));
         if (cost.fuel() > config.fuelCapacity.get() || cost.energy() > config.feCapacity.get()) return Plan.refuse("too_heavy_or_far");
         return new Plan(new WarpTrip(source, ship, group, box, destination, place, distance, load, cost.fuel(), cost.energy(),
                 mass, coils, cost.massLimit(), cost.stress(), new PortalPresets.Look(cost.style(), cost.sounds()),
@@ -162,7 +176,19 @@ public record WarpTrip(ServerLevel source, ServerSubLevel ship, List<ServerSubLe
 
     public void holdArrivalChunks() {
         AABB target = arrivalBox();
-        PortalTeleport.holdDestinationChunks(this.destination, target.getCenter(), PortalTeleport.holdRadiusFor(target));
+        if (Math.max(target.getXsize(), target.getZsize()) <= HOLD_STEP) {
+            PortalTeleport.holdDestinationChunks(this.destination, target.getCenter(), PortalTeleport.holdRadiusFor(target));
+            return;
+        }
+        int columns = (int) Math.ceil(target.getXsize() / HOLD_STEP);
+        int rows = (int) Math.ceil(target.getZsize() / HOLD_STEP);
+        for (int column = 0; column < columns; column++) {
+            for (int row = 0; row < rows; row++) {
+                Vec3 at = new Vec3(target.minX + target.getXsize() * (column + 0.5) / columns, target.minY,
+                        target.minZ + target.getZsize() * (row + 0.5) / rows);
+                PortalTeleport.holdDestinationChunks(this.destination, at, HOLD_STEP / 32 + 1);
+            }
+        }
     }
 
     public Arrival findArrival() {

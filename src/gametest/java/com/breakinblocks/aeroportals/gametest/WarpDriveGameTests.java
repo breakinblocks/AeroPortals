@@ -1,11 +1,16 @@
 package com.breakinblocks.aeroportals.gametest;
 
 import com.breakinblocks.aeroportals.api.SubLevelPreTransferEvent;
+import com.breakinblocks.aeroportals.api.SubLevelTransferEvent;
 import com.breakinblocks.aeroportals.api.WarpCostEvent;
 import com.breakinblocks.aeroportals.compat.SimulatedRopeCompat;
+import com.breakinblocks.aeroportals.compat.TwilightForestCompat;
 import com.breakinblocks.aeroportals.config.AeroPortalsConfig;
 import com.breakinblocks.aeroportals.config.WarpDriveConfig;
+import com.breakinblocks.aeroportals.net.EffectPayloads;
+import com.breakinblocks.aeroportals.portal.PortalTeleport;
 import com.breakinblocks.aeroportals.registry.ModBlocks;
+import com.breakinblocks.aeroportals.registry.ModDataComponents;
 import com.breakinblocks.aeroportals.util.AabbUtil;
 import com.breakinblocks.aeroportals.warp.DimensionArtifacts;
 import com.breakinblocks.aeroportals.warp.PortalPresets;
@@ -20,16 +25,27 @@ import com.breakinblocks.aeroportals.warp.WarpSounds;
 import com.breakinblocks.aeroportals.warp.WarpStructure;
 import com.breakinblocks.aeroportals.warp.WarpTier;
 import com.breakinblocks.aeroportals.warp.WarpTrip;
+import com.mojang.authlib.GameProfile;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.BoundingBox3i;
+import dev.ryanhcode.sable.mixinterface.entity.entity_sublevel_collision.EntityMovementExtension;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
+import io.netty.buffer.Unpooled;
+import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -37,13 +53,19 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.ShapedRecipe;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -641,6 +663,8 @@ public final class WarpDriveGameTests {
         BlockPos core = helper.absolutePos(CORE);
         ServerPlayer pilot = pilot(level);
         UUID[] beacons = {beacon(level, core.atY(120).offset(-900, 0, -400), pilot), beacon(level, core.atY(120).offset(-900, 0, -900), pilot)};
+        keepLoaded(level, core.offset(-900, 0, -400), true);
+        keepLoaded(level, core.offset(-900, 0, -900), true);
         build(level, core, ModBlocks.DIMENSIONAL_CORE.get(), Direction.NORTH);
         UUID[] id = new UUID[1];
         ResourceLocation here = level.dimension().location();
@@ -675,7 +699,7 @@ public final class WarpDriveGameTests {
                         helper.assertTrue(drive.state() == WarpDrive.State.CHARGING, use + ": refused with " + drive.notice());
                         helper.assertTrue(drive.display().is(Items.FLINT_AND_STEEL), use + ": the chosen artifact must be shown, was " + drive.display());
                     })
-                    .thenWaitUntil(() -> helper.assertTrue(driveOf(level, id[0]).state() == WarpDrive.State.READY, use + ": not ready"))
+                    .thenWaitUntil(() -> helper.assertTrue(driveOf(level, id[0]).state() == WarpDrive.State.READY, use + ": not ready, " + driveOf(level, id[0]).state() + " " + driveOf(level, id[0]).notice()))
                     .thenExecute(() -> {
                         WarpDrive drive = driveOf(level, id[0]);
                         drive.jump();
@@ -684,12 +708,12 @@ public final class WarpDriveGameTests {
                         helper.assertTrue(held.is(Items.FLINT_AND_STEEL) && held.getDamageValue() == 0, use + ": a cancelled trip must not use the artifact");
                         drive.artifacts().setStackInSlot(4, ItemStack.EMPTY);
                         drive.jump();
-                        helper.assertTrue(drive.state() == WarpDrive.State.READY && drive.fuel() == 1600, use + ": removing the artifact must stop the launch");
+                        helper.assertTrue(drive.state() == WarpDrive.State.READY && drive.fuel() == 1600, use + ": removing the artifact must stop the launch, was " + drive.state() + " " + drive.notice());
                         drive.artifacts().setStackInSlot(4, held);
                         drive.jump();
                         helper.assertTrue(drive.state() == WarpDrive.State.COUNTDOWN, use + ": refused with " + drive.notice());
                     })
-                    .thenWaitUntil(() -> helper.assertTrue(driveOf(level, id[0]).fuel() < 1600, use + ": has not arrived"))
+                    .thenWaitUntil(() -> helper.assertTrue(driveOf(level, id[0]).fuel() < 1600, use + ": has not arrived, " + driveOf(level, id[0]).state() + " " + driveOf(level, id[0]).notice()))
                     .thenExecute(() -> {
                         ItemStack left = driveOf(level, id[0]).artifacts().getStackInSlot(4);
                         boolean right = switch (use) {
@@ -703,7 +727,11 @@ public final class WarpDriveGameTests {
                     })
                     .thenIdle(25);
         }
-        sequence.thenExecute(() -> DimensionArtifacts.replace(List.of())).thenSucceed();
+        sequence.thenExecute(() -> {
+            DimensionArtifacts.replace(List.of());
+            keepLoaded(level, core.offset(-900, 0, -400), false);
+            keepLoaded(level, core.offset(-900, 0, -900), false);
+        }).thenSucceed();
     }
 
     @GameTest(batch = "warpDrive_packsChangeTheTrip", template = "empty", timeoutTicks = 200)
@@ -938,6 +966,591 @@ public final class WarpDriveGameTests {
         helper.succeed();
     }
 
+    private static UUID[] readyShips(GameTestHelper helper, GameTestSequence sequence, Block block, List<BlockPos> cores, UUID target, ServerPlayer pilot) {
+        ServerLevel level = helper.getLevel();
+        UUID[] ids = new UUID[cores.size()];
+        for (BlockPos core : cores) build(level, core, block, Direction.NORTH);
+        sequence.thenIdle(4)
+                .thenExecute(() -> {
+                    for (int i = 0; i < ids.length; i++) ids[i] = assemble(level, cores.get(i)).getUniqueId();
+                })
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    for (UUID id : ids) {
+                        WarpDrive drive = driveOf(level, id);
+                        drive.setStored(1600, 0);
+                        drive.select(pilot, target);
+                        drive.charge(pilot);
+                        helper.assertTrue(drive.state() == WarpDrive.State.CHARGING, "Charging must start, refused with " + drive.notice());
+                    }
+                })
+                .thenWaitUntil(() -> {
+                    for (UUID id : ids) {
+                        helper.assertTrue(driveOf(level, id).state() == WarpDrive.State.READY, "Not ready: " + driveOf(level, id).state() + " " + driveOf(level, id).notice());
+                    }
+                });
+        return ids;
+    }
+
+    @GameTest(batch = "warpDrive_privateBeaconNeedsItsOwner", template = "empty", timeoutTicks = 900)
+    public static void warpDrive_privateBeaconNeedsItsOwner(GameTestHelper helper) {
+        prepare(helper, false, true, false);
+        ServerLevel level = helper.getLevel();
+        BlockPos core = helper.absolutePos(CORE);
+        ServerPlayer pilot = pilot(level);
+        ServerPlayer stranger = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "stranger"));
+        UUID far = beacon(level, core.atY(120).offset(-900, 0, 1800), pilot);
+        makePrivate(level, far, pilot);
+        var sequence = helper.startSequence();
+        UUID[] id = readyShips(helper, sequence, ModBlocks.DIMENSIONAL_CORE.get(), List.of(core), far, pilot);
+        sequence.thenExecute(() -> {
+            WarpDrive drive = driveOf(level, id[0]);
+            helper.assertTrue(drive.status(stranger).rows().getFirst().text().getString().contains("private")
+                    && drive.status(stranger).rows().size() < drive.status(pilot).rows().size(), "A stranger must not see details of the private trip");
+            drive.jump(stranger);
+            helper.assertTrue(drive.state() == WarpDrive.State.READY, "A stranger must not launch towards a private beacon, was " + drive.state());
+            drive.jump(pilot);
+            helper.assertTrue(drive.state() == WarpDrive.State.COUNTDOWN, "The owner must be able to launch, refused with " + drive.notice());
+            drive.cancel();
+            drive.jump();
+            helper.assertTrue(drive.state() == WarpDrive.State.COUNTDOWN, "Redstone must use the charging player's access, refused with " + drive.notice());
+            drive.cancel();
+        }).thenSucceed();
+    }
+
+    @GameTest(batch = "warpDrive_joinedShipsCannotBothLaunch", template = "empty", timeoutTicks = 900)
+    public static void warpDrive_joinedShipsCannotBothLaunch(GameTestHelper helper) {
+        prepare(helper, false, true, false);
+        ServerLevel level = helper.getLevel();
+        BlockPos core = helper.absolutePos(CORE);
+        ServerPlayer pilot = pilot(level);
+        UUID far = beacon(level, core.atY(120).offset(-900, 0, 2100), pilot);
+        Block connector = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("simulated:rope_connector"));
+        AeroPortalsConfig.DIMENSIONAL_DRIVE.countdownTicks.set(60);
+        Vec3[] before = new Vec3[2];
+        var sequence = helper.startSequence();
+        UUID[] id = readyShips(helper, sequence, ModBlocks.DIMENSIONAL_CORE.get(), List.of(core, core.offset(0, 0, 6)), far, pilot);
+        sequence.thenExecute(() -> {
+                    for (UUID ship : id) {
+                        driveOf(level, ship).jump();
+                        helper.assertTrue(driveOf(level, ship).state() == WarpDrive.State.COUNTDOWN, "Ships that are apart must each be able to launch");
+                    }
+                    BlockPos[] ends = new BlockPos[2];
+                    for (int i = 0; i < 2; i++) {
+                        before[i] = position(ship(level, id[i]));
+                        ends[i] = coreOn(level, ship(level, id[i])).offset(0, 0, 2);
+                        level.setBlockAndUpdate(ends[i], connector.defaultBlockState());
+                    }
+                    helper.assertTrue(GroupTransferGameTests.connectRope(level, ends[0], ends[1]), "Fixture must create a real rope");
+                })
+                .thenIdle(50)
+                .thenExecute(() -> {
+                    List<WarpDrive> active = new ArrayList<>();
+                    for (int i = 0; i < 2; i++) {
+                        WarpDrive drive = driveOf(level, id[i]);
+                        helper.assertTrue(position(ship(level, id[i])).distanceTo(before[i]) < 50, "Joined ships with two charged controllers must stay");
+                        helper.assertTrue(drive.state() != WarpDrive.State.COUNTDOWN && drive.fuel() == 1600,
+                                "Nothing must be paid, was " + drive.state() + " " + drive.fuel());
+                        if (drive.state().active()) active.add(drive);
+                    }
+                    helper.assertTrue(active.size() == 1, "Joined ships must be left with one charged controller, had " + active.size());
+                    active.getFirst().jump();
+                    helper.assertTrue(active.getFirst().state() == WarpDrive.State.COUNTDOWN,
+                            "The remaining controller must launch, refused with " + active.getFirst().notice());
+                    active.getFirst().cancel();
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(batch = "warpDrive_lateDamageStopsTheJump", template = "empty", timeoutTicks = 900)
+    public static void warpDrive_lateDamageStopsTheJump(GameTestHelper helper) {
+        prepare(helper, false, true, false);
+        ServerLevel level = helper.getLevel();
+        BlockPos core = helper.absolutePos(CORE);
+        ServerPlayer pilot = pilot(level);
+        UUID far = beacon(level, core.atY(120).offset(-900, 0, 2400), pilot);
+        Vec3[] before = new Vec3[1];
+        AeroPortalsConfig.DIMENSIONAL_DRIVE.countdownTicks.set(3);
+        var sequence = helper.startSequence();
+        UUID[] id = readyShips(helper, sequence, ModBlocks.DIMENSIONAL_CORE.get(), List.of(core), far, pilot);
+        sequence.thenExecute(() -> {
+                    WarpDrive drive = driveOf(level, id[0]);
+                    before[0] = position(ship(level, id[0]));
+                    drive.jump();
+                    helper.assertTrue(drive.state() == WarpDrive.State.COUNTDOWN, "The countdown must start, refused with " + drive.notice());
+                    BlockPos casing = drive.owner().getBlockPos().offset(1, 0, 1);
+                    level.getChunkAt(casing).getSection(level.getSectionIndex(casing.getY()))
+                            .setBlockState(casing.getX() & 15, casing.getY() & 15, casing.getZ() & 15, Blocks.AIR.defaultBlockState());
+                    helper.assertTrue(drive.isLive(), "The fixture must remove the casing before the controller has noticed");
+                })
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    helper.assertTrue(position(ship(level, id[0])).distanceTo(before[0]) < 50, "A damaged controller must not move the ship");
+                    WarpDrive drive = driveOf(level, id[0]);
+                    helper.assertTrue(!drive.isLive() && !drive.state().active(), "A damaged controller must stop, was " + drive.state());
+                    helper.assertTrue(drive.fuel() < 1600 && drive.fuel() > 1000, "Only the failure cost must be paid, left " + drive.fuel());
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(batch = "warpDrive_redirectedTripIsStillPaid", template = "empty", timeoutTicks = 900)
+    public static void warpDrive_redirectedTripIsStillPaid(GameTestHelper helper) {
+        prepare(helper, false, true, false);
+        ServerLevel level = helper.getLevel();
+        BlockPos core = helper.absolutePos(CORE);
+        ServerPlayer pilot = pilot(level);
+        UUID far = beacon(level, core.atY(120).offset(-900, 0, 2700), pilot);
+        CompoundTag saved = new CompoundTag();
+        Vec3[] stop = new Vec3[1];
+        UUID[][] id = new UUID[1][];
+        Consumer<SubLevelPreTransferEvent> redirect = event -> {
+            if (!event.sub().getUniqueId().equals(id[0][0])) return;
+            stop[0] = position(event.sub()).add(60, 40, 0);
+            event.setDestination(stop[0]);
+        };
+        Consumer<SubLevelTransferEvent> save = event -> {
+            if (event.subUuid().equals(id[0][0])) driveOf(level, id[0][0]).save(saved, level.registryAccess(), false);
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, SubLevelPreTransferEvent.class, redirect);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, SubLevelTransferEvent.class, save);
+        var sequence = helper.startSequence();
+        id[0] = readyShips(helper, sequence, ModBlocks.DIMENSIONAL_CORE.get(), List.of(core), far, pilot);
+        sequence.thenExecute(() -> driveOf(level, id[0][0]).jump())
+                .thenWaitUntil(() -> helper.assertTrue(driveOf(level, id[0][0]).state() == WarpDrive.State.COOLDOWN, "The ship has not arrived"))
+                .thenExecute(() -> {
+                    NeoForge.EVENT_BUS.unregister(redirect);
+                    NeoForge.EVENT_BUS.unregister(save);
+                    WarpDrive drive = driveOf(level, id[0][0]);
+                    helper.assertTrue(position(ship(level, id[0][0])).distanceTo(stop[0]) < 5, "The ship must stop where the listener sent it");
+                    int paid = drive.fuel();
+                    helper.assertTrue(paid < 1600, "A redirected trip must be paid");
+                    helper.assertTrue(saved.getCompound("WarpDrive").contains("pending"), "The save must hold the unfinished trip, was " + saved);
+                    drive.load(saved, level.registryAccess(), false);
+                    helper.assertTrue(drive.fuel() == 1600, "The save must be from before the payment");
+                    drive.tick();
+                    helper.assertTrue(drive.fuel() == paid, "A restart after a redirected trip must take the cost, left " + drive.fuel() + " instead of " + paid);
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(batch = "warpDrive_redirectedPlaceStaysPrivate", template = "empty", timeoutTicks = 900)
+    public static void warpDrive_redirectedPlaceStaysPrivate(GameTestHelper helper) {
+        prepare(helper, false, true, false);
+        ServerLevel level = helper.getLevel();
+        BlockPos core = helper.absolutePos(CORE);
+        ServerPlayer pilot = pilot(level);
+        UUID far = beacon(level, core.atY(120).offset(-900, 0, 3900), pilot);
+        makePrivate(level, far, pilot);
+        AeroPortalsConfig.DIMENSIONAL_DRIVE.countdownTicks.set(20);
+        Vec3 planned = WarpBeacons.get(level.getServer()).find(far).pos().getCenter();
+        BlockPos wall = core.offset(700, 0, 1300);
+        for (int y = level.getMinBuildHeight(); y < level.getMaxBuildHeight(); y++) level.setBlockAndUpdate(wall.atY(y), Blocks.STONE.defaultBlockState());
+        Vec3[] stop = {wall.getCenter()};
+        UUID[][] id = new UUID[1][];
+        ServerPlayer[] players = new ServerPlayer[2];
+        Consumer<SubLevelPreTransferEvent> redirect = event -> {
+            if (event.sub().getUniqueId().equals(id[0][0])) event.setDestination(stop[0]);
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, SubLevelPreTransferEvent.class, redirect);
+        var sequence = helper.startSequence();
+        id[0] = readyShips(helper, sequence, ModBlocks.DIMENSIONAL_CORE.get(), List.of(core), far, pilot);
+        sequence.thenExecute(() -> {
+                    for (int i = 0; i < 2; i++) players[i] = SameDimensionTransferGameTests.rider(helper, ship(level, id[0][0]));
+                    driveOf(level, id[0][0]).jump();
+                })
+                .thenWaitUntil(() -> {
+                    board(players[0], ship(level, id[0][0]));
+                    board(players[1], ship(level, id[0][0]));
+                    helper.assertTrue(driveOf(level, id[0][0]).state() == WarpDrive.State.READY, "The blocked trip has not stopped");
+                })
+                .thenExecute(() -> {
+                    List<Object> sent = sent(players[0]);
+                    assertNotPlaced(helper, sent, planned);
+                    List<String> texts = sent.stream().filter(ClientboundSystemChatPacket.class::isInstance)
+                            .map(message -> ((ClientboundSystemChatPacket) message).content().getString()).toList();
+                    helper.assertTrue(texts.contains("Arrival blocked"), "The rider must be told why the trip stopped, was told " + texts);
+                    helper.assertTrue(texts.stream().noneMatch(text -> text.contains(String.valueOf(wall.getX())) || text.contains(String.valueOf(wall.getZ()))),
+                            "A rider without access must not be told where the arrival is, was told " + texts);
+                    assertNotPlaced(helper, sent(players[1]), planned);
+                    stop[0] = wall.getCenter().add(0, 0, 400);
+                    driveOf(level, id[0][0]).jump();
+                    helper.assertTrue(driveOf(level, id[0][0]).state() == WarpDrive.State.COUNTDOWN, "The second trip must start");
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    ((EntityMovementExtension) players[1]).sable$setTrackingSubLevel(null);
+                    players[1].moveTo(core.getX() + 40, core.getY(), core.getZ(), 0, 0);
+                })
+                .thenWaitUntil(() -> {
+                    ServerSubLevel ship = ship(level, id[0][0]);
+                    if (driveOf(level, id[0][0]).state() == WarpDrive.State.COUNTDOWN) board(players[0], ship);
+                    helper.assertTrue(driveOf(level, id[0][0]).state() == WarpDrive.State.COOLDOWN, "The ship has not arrived");
+                })
+                .thenExecute(() -> {
+                    NeoForge.EVENT_BUS.unregister(redirect);
+                    helper.assertTrue(position(ship(level, id[0][0])).distanceTo(stop[0]) < 5, "The ship must stop where the listener sent it");
+                    helper.assertTrue(arrivals(sent(players[0])) == 1, "The rider must see the arrival");
+                    List<Object> left = sent(players[1]);
+                    helper.assertTrue(arrivals(left) == 0, "A player who stepped off must not be sent the new arrival");
+                    assertNotPlaced(helper, left, planned);
+                    assertNotPlaced(helper, left, stop[0]);
+                    for (ServerPlayer player : players) level.getServer().getPlayerList().remove(player);
+                })
+                .thenSucceed();
+    }
+
+    private static void board(ServerPlayer player, ServerSubLevel ship) {
+        Vec3 deck = position(ship).add(0, 0.5, 0);
+        player.moveTo(deck.x, deck.y, deck.z, 0, 0);
+        ((EntityMovementExtension) player).sable$setTrackingSubLevel(ship);
+    }
+
+    @GameTest(batch = "warpDrive_failureMessagesHidePlaces", template = "empty", timeoutTicks = 900)
+    public static void warpDrive_failureMessagesHidePlaces(GameTestHelper helper) {
+        prepare(helper, false, true, false);
+        ServerLevel level = helper.getLevel();
+        BlockPos core = helper.absolutePos(CORE);
+        ServerPlayer pilot = pilot(level);
+        UUID far = beacon(level, core.atY(120).offset(-900, 0, 4200), pilot);
+        BlockPos beaconPos = WarpBeacons.get(level.getServer()).find(far).pos();
+        BlockPos wall = core.offset(700, 0, 1600);
+        for (int y = level.getMinBuildHeight(); y < level.getMaxBuildHeight(); y++) level.setBlockAndUpdate(wall.atY(y), Blocks.STONE.defaultBlockState());
+        String place = String.valueOf(wall.getX());
+        UUID[][] id = new UUID[1][];
+        ServerPlayer[] rider = new ServerPlayer[1];
+        boolean[] veto = new boolean[1];
+        boolean[] redirectFirst = new boolean[1];
+        Consumer<SubLevelPreTransferEvent> listener = event -> {
+            if (!event.sub().getUniqueId().equals(id[0][0])) return;
+            if (!veto[0] || redirectFirst[0]) event.setDestination(wall.getCenter());
+            if (veto[0]) event.cancel("Landing inside a claim at " + place);
+        };
+        Consumer<WarpCostEvent> refuse = event -> {
+            if (event.ship().getUniqueId().equals(id[0][0])) event.refuse(Component.translatable("message.aeroportals.drive.arrival_blocked", place)
+                    .withStyle(style -> style.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(place)))));
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, SubLevelPreTransferEvent.class, listener);
+        var sequence = helper.startSequence();
+        id[0] = readyShips(helper, sequence, ModBlocks.DIMENSIONAL_CORE.get(), List.of(core), far, pilot);
+        sequence.thenExecute(() -> {
+                    rider[0] = SameDimensionTransferGameTests.rider(helper, ship(level, id[0][0]));
+                    driveOf(level, id[0][0]).jump();
+                })
+                .thenWaitUntil(() -> {
+                    board(rider[0], ship(level, id[0][0]));
+                    helper.assertTrue(driveOf(level, id[0][0]).state() == WarpDrive.State.READY, "The blocked trip has not stopped");
+                })
+                .thenExecute(() -> {
+                    List<String> texts = texts(sent(rider[0]));
+                    helper.assertTrue(texts.contains("Arrival blocked"), "The rider must be told why the trip stopped, was told " + texts);
+                    helper.assertTrue(texts.stream().noneMatch(text -> text.contains(place)), "A redirected place must not be told, was told " + texts);
+                    assertUntold(helper, driveOf(level, id[0][0]), rider[0], place);
+                    veto[0] = true;
+                    redirectFirst[0] = true;
+                    driveOf(level, id[0][0]).jump();
+                    helper.assertTrue(driveOf(level, id[0][0]).state() == WarpDrive.State.COUNTDOWN, "The redirected trip must start");
+                })
+                .thenWaitUntil(() -> {
+                    board(rider[0], ship(level, id[0][0]));
+                    helper.assertTrue(driveOf(level, id[0][0]).state() == WarpDrive.State.READY, "The redirected trip has not stopped");
+                })
+                .thenExecute(() -> {
+                    List<String> texts = texts(sent(rider[0]));
+                    helper.assertTrue(texts.stream().noneMatch(text -> text.contains(place)), "A refused redirect must not tell the place, was told " + texts);
+                    assertUntold(helper, driveOf(level, id[0][0]), rider[0], place);
+                    redirectFirst[0] = false;
+                    makePrivate(level, far, pilot);
+                    driveOf(level, id[0][0]).jump();
+                    helper.assertTrue(driveOf(level, id[0][0]).state() == WarpDrive.State.COUNTDOWN, "The second trip must start");
+                })
+                .thenWaitUntil(() -> {
+                    board(rider[0], ship(level, id[0][0]));
+                    helper.assertTrue(driveOf(level, id[0][0]).state() == WarpDrive.State.READY, "The refused trip has not stopped");
+                })
+                .thenExecute(() -> {
+                    NeoForge.EVENT_BUS.unregister(listener);
+                    WarpDrive drive = driveOf(level, id[0][0]);
+                    List<String> texts = texts(sent(rider[0]));
+                    helper.assertTrue(texts.contains(Component.translatable("message.aeroportals.drive.stopped").getString()),
+                            "The rider must be told the trip stopped, was told " + texts);
+                    helper.assertTrue(texts.stream().noneMatch(text -> text.contains(place)), "The reason must not reach a rider without access, was told " + texts);
+                    helper.assertTrue(drive.status(pilot).notice().orElseThrow().getString().contains(place), "The owner must see the full reason");
+                    assertUntold(helper, drive, rider[0], place);
+                    NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, WarpCostEvent.class, refuse);
+                    drive.jump();
+                    NeoForge.EVENT_BUS.unregister(refuse);
+                    helper.assertTrue(drive.notice().getString().contains(place), "The listener must have refused the trip, said " + drive.notice());
+                    assertUntold(helper, drive, rider[0], place);
+                    level.removeBlock(beaconPos, false);
+                    helper.assertTrue(WarpBeacons.get(level.getServer()).find(far) == null, "The beacon must be gone");
+                    assertUntold(helper, drive, rider[0], place);
+                    level.getServer().getPlayerList().remove(rider[0]);
+                })
+                .thenSucceed();
+    }
+
+    private static List<String> texts(List<Object> sent) {
+        return sent.stream().filter(ClientboundSystemChatPacket.class::isInstance)
+                .map(message -> ((ClientboundSystemChatPacket) message).content().getString()).toList();
+    }
+
+    private static void assertUntold(GameTestHelper helper, WarpDrive drive, ServerPlayer viewer, String place) {
+        var status = drive.status(viewer);
+        List<String> shown = new ArrayList<>(status.rows().stream().map(row -> row.text().toString()).toList());
+        status.notice().ifPresent(notice -> shown.add(notice.toString()));
+        helper.assertTrue(status.notice().isPresent(), "The screen must say why the trip stopped");
+        helper.assertTrue(shown.stream().noneMatch(text -> text.contains(place)), "The screen must not show the place, showed " + shown);
+    }
+
+    private static void assertNotPlaced(GameTestHelper helper, List<Object> sent, Vec3 secret) {
+        int portals = 0;
+        for (Object message : sent) {
+            if (!(message instanceof ClientboundCustomPayloadPacket packet)) continue;
+            List<Vec3> places = switch (packet.payload()) {
+                case EffectPayloads.OpenPortal open -> List.of(open.anchor(), open.centre(), open.shift(), open.anchor().add(open.shift()), open.centre().add(open.shift()));
+                case EffectPayloads.PortalStage stage -> List.of(stage.centre());
+                default -> List.of();
+            };
+            if (!places.isEmpty()) portals++;
+            for (Vec3 place : places) {
+                helper.assertTrue(place.multiply(1, 0, 1).distanceTo(secret.multiply(1, 0, 1)) > 256, "A rider without access was sent the arrival in " + packet.payload());
+            }
+        }
+        helper.assertTrue(portals >= 3, "Both portals must be opened and closed for a rider, saw " + portals);
+    }
+
+    private static long arrivals(List<Object> sent) {
+        return sent.stream().filter(message -> message instanceof ClientboundCustomPayloadPacket packet
+                && packet.payload() instanceof EffectPayloads.PortalStage stage && stage.stage() == EffectPayloads.Stage.ARRIVE).count();
+    }
+
+    private static List<Object> sent(ServerPlayer player) {
+        EmbeddedChannel channel = (EmbeddedChannel) player.connection.getConnection().channel();
+        channel.runPendingTasks();
+        List<Object> sent = new ArrayList<>();
+        for (Object message = channel.readOutbound(); message != null; message = channel.readOutbound()) sent.add(message);
+        return sent;
+    }
+
+    @GameTest(batch = "warpDrive_twilightLockHoldsTheShip", template = "empty", timeoutTicks = 300)
+    public static void warpDrive_twilightLockHoldsTheShip(GameTestHelper helper) {
+        prepare(helper, false, true, false);
+        ServerLevel level = helper.getLevel();
+        helper.assertTrue(TwilightForestCompat.isAvailable(), "This test needs the Twilight Forest");
+        BlockPos core = helper.absolutePos(CORE);
+        build(level, core, ModBlocks.INTERDIMENSIONAL_CORE.get(), Direction.NORTH);
+        helper.startSequence()
+                .thenIdle(4)
+                .thenExecute(() -> {
+                    ServerSubLevel ship = assemble(level, core);
+                    ServerPlayer rider = SameDimensionTransferGameTests.rider(helper, ship);
+                    rider.setGameMode(GameType.SURVIVAL);
+                    try {
+                        List<ServerSubLevel> group = PortalTeleport.transferGroup(level, ship);
+                        helper.assertFalse(WarpTrip.hasLockedOutRider(level, group, TwilightForestCompat.DIMENSION), "Without a lock the trip must be possible");
+                        lockTwilight(ResourceLocation.withDefaultNamespace("story/root"));
+                        helper.assertTrue(TwilightForestCompat.isLockedOutOfPortal(rider), "The fixture must lock the passenger out");
+                        helper.assertTrue(WarpTrip.hasLockedOutRider(level, group, TwilightForestCompat.DIMENSION), "A passenger who is locked out must hold the ship back");
+                        helper.assertFalse(WarpTrip.hasLockedOutRider(level, group, Level.NETHER), "The lock must only apply to the Twilight Forest");
+                    } finally {
+                        lockTwilight(null);
+                        level.getServer().getPlayerList().remove(rider);
+                    }
+                })
+                .thenSucceed();
+    }
+
+    private static void lockTwilight(ResourceLocation advancement) {
+        try {
+            java.lang.reflect.Field lock = Class.forName("twilightforest.config.TFConfig").getDeclaredField("portalLockingAdvancement");
+            lock.setAccessible(true);
+            lock.set(null, advancement);
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException("Could not set the Twilight Forest lock", ex);
+        }
+    }
+
+    @GameTest(batch = "warpDrive_upgradeKeepsStoredPower", template = "empty", timeoutTicks = 100)
+    public static void warpDrive_upgradeKeepsStoredPower(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Item upgraded = ModBlocks.INTERDIMENSIONAL_CORE.get().asItem();
+        List<ShapedRecipe> found = new ArrayList<>();
+        for (var holder : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
+            if (holder.value() instanceof ShapedRecipe recipe && recipe.getResultItem(level.registryAccess()).is(upgraded)) found.add(recipe);
+        }
+        helper.assertTrue(!found.isEmpty(), "The upgrade must be craftable");
+        var stored = new ModDataComponents.StoredPower(700, 1234);
+        for (ShapedRecipe recipe : found) {
+            List<ItemStack> grid = new ArrayList<>();
+            for (Ingredient ingredient : recipe.getIngredients()) {
+                ItemStack stack = ingredient.isEmpty() ? ItemStack.EMPTY : ingredient.getItems()[0].copy();
+                if (stack.is(ModBlocks.DIMENSIONAL_CORE.get().asItem())) stack.set(ModDataComponents.STORED_POWER.get(), stored);
+                grid.add(stack);
+            }
+            CraftingInput input = CraftingInput.of(recipe.getWidth(), recipe.getHeight(), grid);
+            helper.assertTrue(recipe.matches(input, level), "The fixture must match the recipe");
+            ItemStack result = recipe.assemble(input, level.registryAccess());
+            helper.assertTrue(result.is(upgraded) && stored.equals(result.get(ModDataComponents.STORED_POWER.get())),
+                    "Upgrading must keep the stored power, had " + result.getComponentsPatch());
+        }
+        helper.succeed();
+    }
+
+    @GameTest(batch = "warpDrive_wideGroupsLoadTheirArrival", template = "empty", timeoutTicks = 2400)
+    public static void warpDrive_wideGroupsLoadTheirArrival(GameTestHelper helper) {
+        prepare(helper, false, true, false);
+        ServerLevel level = helper.getLevel();
+        BlockPos core = helper.absolutePos(CORE);
+        ServerPlayer pilot = pilot(level);
+        UUID far = beacon(level, core.atY(200).offset(-1500, 0, 3300), pilot);
+        build(level, core, ModBlocks.DIMENSIONAL_CORE.get(), Direction.NORTH);
+        WarpTrip[] wide = new WarpTrip[1];
+        helper.startSequence()
+                .thenIdle(4)
+                .thenExecute(() -> {
+                    ServerSubLevel ship = assemble(level, core);
+                    WarpTrip trip = WarpTrip.plan(level, coreOn(level, ship), WarpTier.DIMENSIONAL, far, pilot.getUUID()).trip();
+                    helper.assertTrue(trip != null, "The trip must be possible");
+                    wide[0] = new WarpTrip(trip.source(), trip.ship(), trip.group(), trip.box().inflate(200, 0, 4), trip.destination(),
+                            trip.beacon(), trip.distance(), trip.load(), trip.fuel(), trip.energy(), trip.mass(), trip.coils(),
+                            trip.massLimit(), trip.stress(), trip.look(), trip.artifacts(), trip.marked());
+                })
+                .thenWaitUntil(() -> {
+                    wide[0].holdArrivalChunks();
+                    helper.assertTrue(wide[0].findArrival().loaded(), "A group 400 blocks wide must get its arrival area loaded");
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(batch = "warpDrive_dockedToRopedShipsTravelToo", template = "empty", timeoutTicks = 600)
+    public static void warpDrive_dockedToRopedShipsTravelToo(GameTestHelper helper) {
+        prepare(helper, false, true, false);
+        ServerLevel level = helper.getLevel();
+        Block dock = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("simulated:docking_connector"));
+        Block connector = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("simulated:rope_connector"));
+        for (int x = 0; x <= 13; x++) {
+            for (int z = 4; z <= 10; z++) helper.setBlock(new BlockPos(x, 3, z), Blocks.STONE);
+        }
+        BlockPos core = helper.absolutePos(new BlockPos(3, 9, 7));
+        build(level, core, ModBlocks.DIMENSIONAL_CORE.get(), Direction.NORTH);
+        UUID a = SameDimensionTransferGameTests.assembleDock(helper, dock, new BlockPos(5, 5, 7), Direction.EAST).getUniqueId();
+        UUID b = SameDimensionTransferGameTests.assembleDock(helper, dock, new BlockPos(8, 5, 7), Direction.WEST).getUniqueId();
+        UUID[] top = new UUID[1];
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    SameDimensionTransferGameTests.powerDock(level, ship(level, a));
+                    SameDimensionTransferGameTests.powerDock(level, ship(level, b));
+                    top[0] = assemble(level, core).getUniqueId();
+                })
+                .thenWaitUntil(() -> SameDimensionTransferGameTests.dock(helper, ship(level, a), ship(level, b)))
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    helper.assertTrue(PortalTeleport.transferGroup(level, ship(level, a)).size() == 2, "The fixture must dock two ships");
+                    BlockPos on = coreOn(level, ship(level, top[0])).offset(0, 0, 2);
+                    BlockPos off = null;
+                    var box = ship(level, a).getPlot().getBoundingBox();
+                    for (BlockPos pos : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
+                        if (level.getBlockState(pos).is(Blocks.OAK_PLANKS) && level.getBlockState(pos.above()).isAir()) off = pos.above().immutable();
+                    }
+                    level.setBlockAndUpdate(on, connector.defaultBlockState());
+                    level.setBlockAndUpdate(off, connector.defaultBlockState());
+                    helper.assertTrue(GroupTransferGameTests.connectRope(level, on, off), "Fixture must create a real rope");
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    for (UUID id : List.of(top[0], a, b)) {
+                        int size = PortalTeleport.transferGroup(level, ship(level, id)).size();
+                        helper.assertTrue(size == 3, "All three joined ships must travel together, group was " + size);
+                    }
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(batch = "warpDrive_unloadedRopeEndHoldsTheShip", template = "empty", timeoutTicks = 300)
+    public static void warpDrive_unloadedRopeEndHoldsTheShip(GameTestHelper helper) {
+        prepare(helper, false, true, false);
+        ServerLevel level = helper.getLevel();
+        BlockPos core = helper.absolutePos(CORE);
+        ServerPlayer pilot = pilot(level);
+        UUID far = beacon(level, core.atY(120).offset(-900, 0, 3600), pilot);
+        Block connector = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("simulated:rope_connector"));
+        List<BlockPos> cores = List.of(core, core.offset(0, 0, 6));
+        for (BlockPos start : cores) build(level, start, ModBlocks.DIMENSIONAL_CORE.get(), Direction.NORTH);
+        UUID[] id = new UUID[2];
+        helper.startSequence()
+                .thenIdle(4)
+                .thenExecute(() -> {
+                    for (int i = 0; i < 2; i++) id[i] = assemble(level, cores.get(i)).getUniqueId();
+                })
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    BlockPos[] ends = new BlockPos[2];
+                    for (int i = 0; i < 2; i++) {
+                        ends[i] = coreOn(level, ship(level, id[i])).offset(0, 0, 2);
+                        level.setBlockAndUpdate(ends[i], connector.defaultBlockState());
+                    }
+                    helper.assertTrue(GroupTransferGameTests.connectRope(level, ends[0], ends[1]), "Fixture must create a real rope");
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    BlockPos at = coreOn(level, ship(level, id[1]));
+                    helper.assertTrue(WarpTrip.plan(level, at, WarpTier.DIMENSIONAL, far, pilot.getUUID()).trip() != null, "Loaded roped ships must be able to travel");
+                    SubLevelContainer.getContainer(level).removeSubLevel(ship(level, id[0]), SubLevelRemovalReason.UNLOADED);
+                    WarpTrip.Plan plan = WarpTrip.plan(level, at, WarpTier.DIMENSIONAL, far, pilot.getUUID());
+                    helper.assertTrue(plan.trip() == null && plan.problem().getString().contains("rope"),
+                            "A ship must not leave without a roped partner that is not loaded, said " + plan.problem());
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(batch = "warpDrive_viewsHideOreAndPlace", template = "empty", timeoutTicks = 100)
+    public static void warpDrive_viewsHideOreAndPlace(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos centre = helper.absolutePos(CORE);
+        var biomes = ViewSnapshot.biomes(level.registryAccess());
+        BlockPos low = new BlockPos(centre.getX() >> 4 << 4, centre.getY() >> 4 << 4, centre.getZ() >> 4 << 4);
+        LevelChunkSection section = level.getChunkAt(low).getSection(level.getSectionIndex(low.getY()));
+        BlockState[] before = new BlockState[4096];
+        for (int i = 0; i < 4096; i++) {
+            before[i] = section.getBlockState(i & 15, i >> 8, i >> 4 & 15);
+            section.setBlockState(i & 15, i >> 8, i >> 4 & 15, Blocks.DIAMOND_ORE.defaultBlockState());
+        }
+        try {
+            byte[] raw = ViewSnapshot.capture(level, centre, 0, 0, 0);
+            ViewSnapshot view = ViewSnapshot.read(ViewSnapshot.compress(ViewSnapshot.hideBuried(raw, biomes, ViewSnapshot.origin(centre.getCenter()))), biomes);
+            for (int i = 0; i < 4096; i++) {
+                helper.assertTrue(view.sections[0].getBlockState(i & 15, i >> 8, i >> 4 & 15).is(Blocks.STONE),
+                        "Ore at the rim of a view must be hidden: " + (i & 15) + " " + (i >> 8) + " " + (i >> 4 & 15));
+            }
+            helper.assertTrue(view.chunkX == 0 && view.sectionY == 0 && view.chunkZ == 0, "A view must not say where it was taken");
+            FriendlyByteBuf palette = new FriendlyByteBuf(Unpooled.buffer());
+            view.sections[0].getStates().write(palette);
+            palette.readByte();
+            List<BlockState> named = new ArrayList<>();
+            for (int left = palette.readVarInt(); left > 0; left--) named.add(Block.stateById(palette.readVarInt()));
+            helper.assertTrue(named.contains(Blocks.STONE.defaultBlockState()) && named.stream().noneMatch(state -> state.is(Blocks.DIAMOND_ORE)),
+                    "The palette must not name hidden ore, had " + named);
+        } finally {
+            for (int i = 0; i < 4096; i++) section.setBlockState(i & 15, i >> 8, i >> 4 & 15, before[i]);
+        }
+        for (int[] size : new int[][]{{1 << 20, 1}, {-1, 1}, {1, 1 << 28}, {13, 7}, {14, 1}, {1, 8}, {0, 1}}) {
+            FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+            for (int value : new int[]{0, 0, 0, size[0], size[1]}) buffer.writeVarInt(value);
+            buffer.writeZero(64);
+            byte[] raw = new byte[buffer.readableBytes()];
+            buffer.readBytes(raw);
+            boolean refused = false;
+            try {
+                ViewSnapshot.read(ViewSnapshot.compress(raw), biomes);
+            } catch (IllegalStateException ex) {
+                refused = ex.getMessage().contains("bad size");
+            }
+            helper.assertTrue(refused, "A view claiming " + size[0] + " x " + size[1] + " must be refused");
+        }
+        helper.succeed();
+    }
+
     private static BlockState copied(ViewSnapshot view, BlockPos pos) {
         int section = view.index((pos.getX() >> 4) - view.chunkX, (pos.getY() >> 4) - view.sectionY, (pos.getZ() >> 4) - view.chunkZ);
         return view.sections[section].getBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
@@ -969,6 +1582,7 @@ public final class WarpDriveGameTests {
 
     private static void prepare(GameTestHelper helper, boolean rotation, boolean fuel, boolean energy) {
         GameTestSupport.isolate(helper);
+        GameTestSupport.runAtGameSpeed();
         for (WarpDriveConfig config : List.of(AeroPortalsConfig.DIMENSIONAL_DRIVE, AeroPortalsConfig.INTERDIMENSIONAL_DRIVE)) {
             config.rotationEnabled.set(rotation);
             config.fuelEnabled.set(fuel);
@@ -985,6 +1599,10 @@ public final class WarpDriveGameTests {
         DimensionArtifacts.replace(List.of());
     }
 
+    private static void keepLoaded(ServerLevel level, BlockPos centre, boolean loaded) {
+        ChunkPos.rangeClosed(new ChunkPos(centre), 1).forEach(chunk -> level.setChunkForced(chunk.x, chunk.z, loaded));
+    }
+
     private static ServerPlayer pilot(ServerLevel level) {
         return FakePlayerFactory.getMinecraft(level);
     }
@@ -995,6 +1613,11 @@ public final class WarpDriveGameTests {
         beacon.placedBy(owner, null);
         if (WarpBeacons.get(level.getServer()).find(beacon.id()) == null) throw new IllegalStateException("Beacon was not recorded");
         return beacon.id();
+    }
+
+    private static void makePrivate(ServerLevel level, UUID id, ServerPlayer owner) {
+        ((WarpBeaconBlockEntity) level.getBlockEntity(WarpBeacons.get(level.getServer()).find(id).pos())).edit(owner, "", false);
+        if (WarpBeacons.get(level.getServer()).find(id).open()) throw new IllegalStateException("Beacon was not made private");
     }
 
     private static void build(ServerLevel level, BlockPos core, Block block, Direction facing) {

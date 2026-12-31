@@ -8,7 +8,7 @@
       }
     }
   ],
-  "type": "minecraft:crafting_shaped",
+  "type": "aeroportals:controller_upgrade",
   "category": "misc",
   "pattern": [
     "ESE",

@@ -1,5 +1,6 @@
 package com.breakinblocks.aeroportals.net;
 
+import com.breakinblocks.aeroportals.client.RiderHold;
 import com.breakinblocks.aeroportals.AeroPortals;
 import com.breakinblocks.aeroportals.client.WarpSoundPlayer;
 import com.breakinblocks.aeroportals.client.WarpVisuals;
@@ -50,6 +51,7 @@ public final class EffectPayloads {
         registrar.playToClient(Tunnel.TYPE, Tunnel.STREAM_CODEC, Tunnel::handle);
         registrar.playToClient(ViewPart.TYPE, ViewPart.STREAM_CODEC, ViewPart::handle);
         registrar.playToClient(PlayCue.TYPE, PlayCue.STREAM_CODEC, PlayCue::handle);
+        registrar.playToClient(HoldRider.TYPE, HoldRider.STREAM_CODEC, HoldRider::handle);
         registrar.playToServer(RequestView.TYPE, RequestView.STREAM_CODEC, RequestView::handle);
     }
 
@@ -173,6 +175,23 @@ public final class EffectPayloads {
 
         private void handle(IPayloadContext context) {
             WarpVisuals.viewPart(this);
+        }
+    }
+
+    public record HoldRider(UUID ship, Vec3 spot) implements CustomPacketPayload {
+        public static final Type<HoldRider> TYPE = new Type<>(AeroPortals.id("hold_rider"));
+        static final StreamCodec<RegistryFriendlyByteBuf, HoldRider> STREAM_CODEC = StreamCodec.of((buffer, value) -> {
+            buffer.writeUUID(value.ship);
+            writeVec(buffer, value.spot);
+        }, buffer -> new HoldRider(buffer.readUUID(), readVec(buffer)));
+
+        @Override
+        public Type<HoldRider> type() {
+            return TYPE;
+        }
+
+        private void handle(IPayloadContext context) {
+            RiderHold.start(this.ship, this.spot);
         }
     }
 

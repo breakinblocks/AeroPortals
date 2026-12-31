@@ -47,10 +47,12 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Predicate;
 
 @EventBusSubscriber(modid = AeroPortals.MOD_ID)
 public final class WarpEffects {
     private static final double SEEN_FROM = 256.0;
+    private static final Vec3 UNPLACED = new Vec3(0, -1.0e6, 0);
     private static final int TUNNEL_LEAD = 8;
     private static final int LOST_AFTER = 100;
     private static final int KEEP_AFTER_ARRIVAL = 200;
@@ -71,11 +73,15 @@ public final class WarpEffects {
         Vec3 sourceCentre;
         Vec3 exitCentre;
         Vec3 anchor;
+        Vec3 sourceView;
+        Vec3 exitView;
         PortalPresets.Look look;
         int ticks;
         int age;
         boolean arrived;
-        final Set<UUID> watching = new HashSet<>();
+        final Set<UUID> atEntrance = new HashSet<>();
+        final Set<UUID> atExit = new HashSet<>();
+        final Set<UUID> unplaced = new HashSet<>();
         final Set<UUID> tunnelled = new HashSet<>();
         final Map<Integer, CompletableFuture<byte[]>> views = new HashMap<>();
     }
@@ -96,7 +102,7 @@ public final class WarpEffects {
             if (data == null) {
                 boolean exit = id == active.exit;
                 ServerLevel shown = exit ? active.source : active.destination;
-                Vec3 centre = exit ? active.sourceCentre : active.exitCentre;
+                Vec3 centre = exit ? active.sourceView : active.exitView;
                 if (!active.views.containsKey(id) && waited++ < WAIT_FOR_CHUNKS && !isLoaded(shown, centre)) return false;
                 data = active.views.computeIfAbsent(id, key -> capture(shown, centre));
             }
@@ -110,7 +116,7 @@ public final class WarpEffects {
         return length < 0.1 ? new Vec3(-front.getStepX(), 0, -front.getStepZ()) : new Vec3(ahead.x / length, 0, ahead.z / length);
     }
 
-    static void begin(WarpTrip trip, Vec3 arrival, Direction front, int ticks, PortalPresets.Look look) {
+    static void begin(WarpTrip trip, Vec3 arrival, Direction front, int ticks, PortalPresets.Look look, Predicate<ServerPlayer> mayKnowTarget) {
         UUID ship = trip.ship().getUniqueId();
         cancel(ship);
         Vec3 facing = bow(trip.ship(), front);
@@ -125,9 +131,12 @@ public final class WarpEffects {
         active.sourceCentre = trip.box().getCenter();
         Vec3 shift = arrival.subtract(active.anchor);
         active.exitCentre = active.sourceCentre.add(shift);
+        active.sourceView = active.sourceCentre;
+        active.exitView = active.exitCentre;
         active.look = look;
         active.ticks = ticks;
-        ACTIVE.put(ship, active);
+        Active previous = ACTIVE.put(ship, active);
+        if (previous != null) stopSending(previous);
 
         float travel = (float) (halfLength + Mth.clamp(halfLength * 0.6, 5.0, 14.0));
         Set<ServerPlayer> riders = PortalTeleport.ridersOfChain(trip.source(), trip.group());
@@ -136,14 +145,18 @@ public final class WarpEffects {
         for (ServerPlayer player : trip.source().getServer().getPlayerList().getPlayers()) {
             boolean aboard = riders.contains(player);
             if (aboard || sees(player, active.source, active.sourceCentre)) {
-                active.watching.add(player.getUUID());
+                active.atEntrance.add(player.getUUID());
                 PacketDistributor.sendToPlayer(player, new OpenPortal(active.entrance, false, aboard, active.source.dimension(), ship,
-                        active.anchor, active.sourceCentre, facing, (float) halfWidth, (float) halfHeight, travel, ticks, shift, look.style(), sounds));
+                        active.anchor, active.sourceCentre, facing, (float) halfWidth, (float) halfHeight, travel, ticks, shift.subtract(ViewSnapshot.origin(active.exitView)), look.style(), sounds));
             }
             if (aboard || sees(player, active.destination, active.exitCentre)) {
-                active.watching.add(player.getUUID());
+                active.atExit.add(player.getUUID());
+                boolean placed = mayKnowTarget.test(player) || sees(player, active.destination, active.exitCentre);
+                if (!placed) active.unplaced.add(player.getUUID());
+                Vec3 centre = placed ? active.exitCentre : UNPLACED;
                 PacketDistributor.sendToPlayer(player, new OpenPortal(active.exit, true, aboard, active.destination.dimension(), ship,
-                        arrival, active.exitCentre, facing, (float) halfWidth, (float) halfHeight, travel, ticks, shift.reverse(), look.style(), sounds));
+                        placed ? arrival : UNPLACED, centre, facing, (float) halfWidth, (float) halfHeight, travel, ticks,
+                        active.sourceCentre.subtract(centre).subtract(ViewSnapshot.origin(active.sourceView)), look.style(), sounds));
             }
         }
     }
@@ -172,9 +185,10 @@ public final class WarpEffects {
         Active active = ACTIVE.get(ship);
         if (active == null || active.arrived) return;
         ACTIVE.remove(ship);
+        stopSending(active);
         MinecraftServer server = active.source.getServer();
-        broadcast(active, server, new PortalStage(active.entrance, Stage.CANCEL, active.sourceCentre));
-        broadcast(active, server, new PortalStage(active.exit, Stage.CANCEL, active.exitCentre));
+        broadcast(active.atEntrance, server, new PortalStage(active.entrance, Stage.CANCEL, active.sourceCentre));
+        closeExit(active, active.atExit, server);
         endTunnel(active, server);
     }
 
@@ -185,13 +199,29 @@ public final class WarpEffects {
         active.age = 0;
         active.exitCentre = position.add(active.sourceCentre.subtract(active.anchor));
         MinecraftServer server = active.source.getServer();
-        broadcast(active, server, new PortalStage(active.entrance, Stage.DEPART, active.sourceCentre));
-        broadcast(active, server, new PortalStage(active.exit, Stage.ARRIVE, active.exitCentre));
+        broadcast(active.atEntrance, server, new PortalStage(active.entrance, Stage.DEPART, active.sourceCentre));
+        Set<ServerPlayer> travelled = SubLevelContainer.getContainer(active.destination).getSubLevel(ship) instanceof ServerSubLevel sub
+                ? PortalTeleport.ridersOfChain(active.destination, PortalTeleport.transferGroup(active.destination, sub)) : Set.of();
+        Set<UUID> witnesses = new HashSet<>();
+        for (UUID id : active.atExit) {
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player != null && (travelled.contains(player) || sees(player, active.destination, active.exitCentre))) witnesses.add(id);
+        }
+        broadcast(witnesses, server, new PortalStage(active.exit, Stage.ARRIVE, active.exitCentre));
+        Set<UUID> others = new HashSet<>(active.atExit);
+        others.removeAll(witnesses);
+        closeExit(active, others, server);
         endTunnel(active, server);
     }
 
-    private static void broadcast(Active active, MinecraftServer server, CustomPacketPayload payload) {
-        for (UUID id : active.watching) {
+    private static void closeExit(Active active, Set<UUID> watching, MinecraftServer server) {
+        for (UUID id : watching) {
+            broadcast(Set.of(id), server, new PortalStage(active.exit, Stage.CANCEL, active.unplaced.contains(id) ? UNPLACED : active.exitView));
+        }
+    }
+
+    private static void broadcast(Set<UUID> watching, MinecraftServer server, CustomPacketPayload payload) {
+        for (UUID id : watching) {
             ServerPlayer player = server.getPlayerList().getPlayer(id);
             if (player != null) PacketDistributor.sendToPlayer(player, payload);
         }
@@ -215,12 +245,11 @@ public final class WarpEffects {
 
     public static void requestView(ServerPlayer player, int id) {
         if (!AeroPortalsConfig.DESTINATION_VIEW.get()) return;
-        int number = 0;
         for (Active active : ACTIVE.values()) {
-            if (!active.arrived) number++;
-            if (number > AeroPortalsConfig.DESTINATION_VIEW_MAX_ACTIVE.get()) return;
             if (id != active.entrance && id != active.exit) continue;
-            if (!active.watching.contains(player.getUUID())) return;
+            if (!usesView(active)
+                    && ACTIVE.values().stream().filter(WarpEffects::usesView).count() >= AeroPortalsConfig.DESTINATION_VIEW_MAX_ACTIVE.get()) return;
+            if (active.arrived || !(id == active.exit ? active.atExit : active.atEntrance).contains(player.getUUID())) return;
             ServerLevel shown = id == active.exit ? active.source : active.destination;
             if (shown.dimension() == TwilightForestCompat.DIMENSION && TwilightForestCompat.isLockedOutOfPortal(player)) return;
             Deque<Sending> queue = SENDING.computeIfAbsent(player.getUUID(), key -> new ArrayDeque<>());
@@ -228,6 +257,15 @@ public final class WarpEffects {
             queue.add(new Sending(id, active));
             return;
         }
+    }
+
+    private static boolean usesView(Active active) {
+        return !active.arrived && !active.views.isEmpty()
+                || SENDING.values().stream().flatMap(Deque::stream).anyMatch(sending -> sending.active == active);
+    }
+
+    private static void stopSending(Active active) {
+        SENDING.values().forEach(queue -> queue.removeIf(sending -> sending.active == active));
     }
 
     private static boolean isLoaded(ServerLevel level, Vec3 centre) {
@@ -243,7 +281,7 @@ public final class WarpEffects {
         AeroPortals.LOGGER.debug("[AeroPortals] copied {} KB around {} in {} for a portal view in {} ms", raw.length / 1024, centre,
                 level.dimension().location(), (System.nanoTime() - started) / 1_000_000);
         var biomes = ViewSnapshot.biomes(level.registryAccess());
-        return CompletableFuture.supplyAsync(() -> ViewSnapshot.compress(ViewSnapshot.hideBuried(raw, biomes)), Util.backgroundExecutor());
+        return CompletableFuture.supplyAsync(() -> ViewSnapshot.compress(ViewSnapshot.hideBuried(raw, biomes, ViewSnapshot.origin(centre))), Util.backgroundExecutor());
     }
 
     @SubscribeEvent
@@ -257,7 +295,10 @@ public final class WarpEffects {
             Active active = ACTIVE.get(ship);
             active.age++;
             if (active.arrived) {
-                if (active.age > KEEP_AFTER_ARRIVAL) ACTIVE.remove(ship);
+                if (active.age > KEEP_AFTER_ARRIVAL) {
+                    ACTIVE.remove(ship);
+                    stopSending(active);
+                }
             } else if (active.age == Math.max(1, active.ticks - TUNNEL_LEAD)) {
                 enterTunnel(ship, active);
             } else if (active.age > active.ticks + LOST_AFTER) {

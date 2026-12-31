@@ -3,6 +3,7 @@ package com.breakinblocks.aeroportals.warp;
 import com.breakinblocks.aeroportals.net.WarpPayloads;
 import com.breakinblocks.aeroportals.registry.ModMenus;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -14,6 +15,7 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.items.SlotItemHandler;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.Objects;
 import java.util.UUID;
 
 public final class WarpDriveMenu extends AbstractContainerMenu {
@@ -24,12 +26,16 @@ public final class WarpDriveMenu extends AbstractContainerMenu {
     public static final int INVENTORY_X = 53;
     public static final int INVENTORY_Y = 152;
     private static final int STATUS_INTERVAL = 10;
+    private static final int ACTION_STATUS_DELAY = 3;
+    private static final int MAX_ACTIONS = 5;
     private static final int DRIVE_SLOTS = WarpDrive.ARTIFACT_SLOTS + 2;
 
     private final WarpDrive drive;
     private final Player player;
     private final WarpTier tier;
     private int sinceStatus = STATUS_INTERVAL;
+    private int sinceActions;
+    private int actions;
     private DriveStatus status;
 
     public WarpDriveMenu(int id, Inventory inventory, WarpDrive drive) {
@@ -106,7 +112,12 @@ public final class WarpDriveMenu extends AbstractContainerMenu {
     @Override
     public void broadcastChanges() {
         super.broadcastChanges();
-        if (this.drive == null || ++this.sinceStatus < STATUS_INTERVAL) return;
+        if (this.drive == null) return;
+        if (++this.sinceActions >= STATUS_INTERVAL) {
+            this.sinceActions = 0;
+            this.actions = 0;
+        }
+        if (++this.sinceStatus < STATUS_INTERVAL) return;
         sendStatus();
     }
 
@@ -118,14 +129,19 @@ public final class WarpDriveMenu extends AbstractContainerMenu {
     }
 
     public void act(ServerPlayer actor, WarpPayloads.Action action, UUID beacon) {
-        if (this.drive == null || !stillValid(actor)) return;
+        if (this.drive == null || ++this.actions > MAX_ACTIONS || !stillValid(actor)) return;
+        WarpDrive.State state = this.drive.state();
+        UUID target = this.drive.target();
+        Component notice = this.drive.notice();
         switch (action) {
             case SELECT -> this.drive.select(actor, beacon);
             case CHARGE -> this.drive.charge(actor);
-            case JUMP -> this.drive.jump();
+            case JUMP -> this.drive.jump(actor);
             case CANCEL -> this.drive.cancel();
         }
-        sendStatus();
+        if (state != this.drive.state() || !Objects.equals(target, this.drive.target()) || !Objects.equals(notice, this.drive.notice())) {
+            this.sinceStatus = Math.max(this.sinceStatus, STATUS_INTERVAL - ACTION_STATUS_DELAY);
+        }
     }
 
     @Override

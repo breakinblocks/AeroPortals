@@ -257,7 +257,9 @@ public static void onPre(SubLevelPreTransferEvent event) {
   and anything whose bounding box overlaps).
 - `destination()` / `setDestination(Vec3)` is the primary SubLevel's world centre at the destination.
   The rest of the chain keeps its relative position.
-- `cancel(String reason)` vetoes the trip and puts the reason in the log.
+- `cancel(String reason)` vetoes the trip and puts the reason in the log. For a Portal Controller jump, the
+  reason is also shown to riders who may use the target beacon. Everyone else gets a general message.
+  If the destination was changed first, the reason only goes in the log.
 
 Every route into AeroPortals goes through this event, including the command, the dimension-stacking
 compats, AE2 spatial storage, and drink or cake style teleports.

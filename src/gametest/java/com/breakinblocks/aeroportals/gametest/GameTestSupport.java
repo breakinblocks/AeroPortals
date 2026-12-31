@@ -11,16 +11,39 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.locks.LockSupport;
 
+@EventBusSubscriber(modid = AeroPortals.MOD_ID)
 public final class GameTestSupport {
+    private static final long REAL_TICK_NANOS = 50_000_000L;
+    private static boolean gameSpeed = false;
+    private static long tickStarted;
     private static boolean travelIsolated = false;
 
     private GameTestSupport() {}
 
+    static void runAtGameSpeed() {
+        gameSpeed = true;
+    }
+
+    @SubscribeEvent
+    public static void onTickStart(ServerTickEvent.Pre event) {
+        tickStarted = System.nanoTime();
+    }
+
+    @SubscribeEvent
+    public static void onTickEnd(ServerTickEvent.Post event) {
+        if (gameSpeed) LockSupport.parkNanos(REAL_TICK_NANOS - (System.nanoTime() - tickStarted));
+    }
+
     public static void isolate(GameTestHelper helper) {
+        gameSpeed = false;
         MinecraftServer server = helper.getLevel().getServer();
         disableDimensionStackTravel();
         removeLeftoverSubLevels(server);

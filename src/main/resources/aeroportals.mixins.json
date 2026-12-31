@@ -3,8 +3,8 @@
     "minVersion": "0.8",
     "package": "com.breakinblocks.aeroportals.mixin",
     "compatibilityLevel": "JAVA_21",
-    "mixins": ["LevelChunkMixin", "QuantumBridgeBlockEntityMixin", "SubLevelStorageMixin"],
-    "client": [],
+    "mixins": ["LevelChunkMixin", "QuantumBridgeBlockEntityMixin", "ServerChunkCacheInvoker", "SubLevelStorageMixin"],
+    "client": ["LocalPlayerMixin"],
     "server": [],
     "injectors": {
         "defaultRequire": 1

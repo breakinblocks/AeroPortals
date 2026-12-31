@@ -108,9 +108,9 @@ public final class WarpVisuals {
         boolean heardArrival;
         WarpSoundPlayer.CueSound hum;
 
-        Portal(EffectPayloads.OpenPortal data) {
+        Portal(EffectPayloads.OpenPortal data, PortalStyles.Style style) {
             this.data = data;
-            style = PortalStyles.get(data.style());
+            this.style = style;
             radius = style.radiusFor(data.halfWidth(), data.halfHeight());
             centre = data.centre();
             facing = data.facing();
@@ -187,8 +187,9 @@ public final class WarpVisuals {
     }
 
     public static void open(EffectPayloads.OpenPortal payload) {
-        Portal portal = new Portal(payload);
-        if (portal.style == null) return;
+        var style = PortalStyles.get(payload.style());
+        if (style == null) return;
+        Portal portal = new Portal(payload, style);
         PORTALS.add(portal);
         if (portal.style.destinationView() && AeroPortalsClientConfig.DESTINATION_VIEW.get() != ViewQuality.OFF) {
             PacketDistributor.sendToServer(new EffectPayloads.RequestView(payload.id()));
@@ -278,6 +279,7 @@ public final class WarpVisuals {
 
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        RiderHold.clear();
         PORTALS.forEach(Portal::close);
         PORTALS.clear();
         tunnelStart = -1;
@@ -452,7 +454,7 @@ public final class WarpVisuals {
         long age = now - tunnelStart;
         Minecraft mc = Minecraft.getInstance();
         boolean waiting = age < TUNNEL_LIMIT && (!tunnelArrived || mc.screen instanceof ReceivingLevelScreen
-                || mc.player instanceof PlayerFreezeExtension rider && rider.sable$getFrozenToSubLevel() != null);
+                || RiderHold.isActive() || mc.player instanceof PlayerFreezeExtension rider && rider.sable$getFrozenToSubLevel() != null);
         if (waiting) tunnelWaited = now;
         if (tunnelEnd < 0 && age > TUNNEL_HOLD && now - tunnelWaited > TUNNEL_MARGIN) {
             tunnelEnd = now;

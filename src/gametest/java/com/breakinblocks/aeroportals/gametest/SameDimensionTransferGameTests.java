@@ -1,6 +1,7 @@
 package com.breakinblocks.aeroportals.gametest;
 
 import com.breakinblocks.aeroportals.AeroPortals;
+import com.breakinblocks.aeroportals.net.EffectPayloads;
 import com.breakinblocks.aeroportals.api.AeroPortalsApi;
 import com.breakinblocks.aeroportals.api.TransferCarrier;
 import com.breakinblocks.aeroportals.compat.SimulatedRopeCompat;
@@ -200,7 +201,7 @@ public final class SameDimensionTransferGameTests {
                 .thenSucceed();
     }
 
-    private static ServerSubLevel assembleDock(GameTestHelper helper, Block connector, BlockPos local, Direction facing) {
+    static ServerSubLevel assembleDock(GameTestHelper helper, Block connector, BlockPos local, Direction facing) {
         List<BlockPos> blocks = new ArrayList<>();
         blocks.add(helper.absolutePos(local));
         helper.setBlock(local, connector.defaultBlockState().setValue(BlockStateProperties.FACING, facing));
@@ -223,14 +224,14 @@ public final class SameDimensionTransferGameTests {
         return ship;
     }
 
-    private static void powerDock(ServerLevel level, ServerSubLevel ship) {
+    static void powerDock(ServerLevel level, ServerSubLevel ship) {
         for (BlockEntity be : dockingConnectors(ship)) {
             Direction facing = be.getBlockState().getValue(BlockStateProperties.FACING);
             level.setBlockAndUpdate(be.getBlockPos().relative(facing.getOpposite()), Blocks.REDSTONE_BLOCK.defaultBlockState());
         }
     }
 
-    private static void dock(GameTestHelper helper, ServerSubLevel first, ServerSubLevel second) {
+    static void dock(GameTestHelper helper, ServerSubLevel first, ServerSubLevel second) {
         BlockEntity a = dockingConnectors(first).getFirst();
         BlockEntity b = dockingConnectors(second).getFirst();
         try {
@@ -357,6 +358,7 @@ public final class SameDimensionTransferGameTests {
             PortalTeleport.teleportToDimension(level, moved, nether, new Vec3(700, 90, 700), false, "test:hold-riders-nether");
             helper.assertTrue(rider.serverLevel() == nether, "The rider must change dimension with the ship");
             assertHeld(helper, rider, ship(nether, id));
+            helper.assertTrue(HOLD_NOTICES.getOrDefault(rider.getUUID(), 0) == 2, "Each arrival must start its own hold, saw " + HOLD_NOTICES);
         } finally {
             level.getServer().getPlayerList().remove(rider);
             level.getServer().getPlayerList().remove(flyer);
@@ -373,6 +375,8 @@ public final class SameDimensionTransferGameTests {
         helper.assertTrue(off < 0.1, "The rider must be held where they stood, was " + off + " blocks away");
     }
 
+    private static final Map<UUID, Integer> HOLD_NOTICES = new java.util.HashMap<>();
+
     private static List<ClientboundFreezePlayerPacket> holds(ServerPlayer player) {
         EmbeddedChannel channel = (EmbeddedChannel) player.connection.getConnection().channel();
         channel.runPendingTasks();
@@ -380,6 +384,9 @@ public final class SameDimensionTransferGameTests {
         for (Object message = channel.readOutbound(); message != null; message = channel.readOutbound()) {
             if (message instanceof ClientboundCustomPayloadPacket packet && packet.payload() instanceof ClientboundFreezePlayerPacket hold) {
                 holds.add(hold);
+            }
+            if (message instanceof ClientboundCustomPayloadPacket packet && packet.payload() instanceof EffectPayloads.HoldRider) {
+                HOLD_NOTICES.merge(player.getUUID(), 1, Integer::sum);
             }
         }
         return holds;
@@ -451,7 +458,7 @@ public final class SameDimensionTransferGameTests {
         return ship;
     }
 
-    private static ServerPlayer rider(GameTestHelper helper, ServerSubLevel ship) {
+    static ServerPlayer rider(GameTestHelper helper, ServerSubLevel ship) {
         ServerPlayer player = onlinePlayer(helper.getLevel());
         Vec3 deck = position(ship).add(0, 0.5, 0);
         player.moveTo(deck.x, deck.y, deck.z, 0, 0);

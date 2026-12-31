@@ -66,7 +66,7 @@ public final class PortalPresets extends SimpleJsonResourceReloadListener {
 
     private static List<Entry> sort(List<Entry> loaded) {
         loaded.sort(Comparator.<Entry>comparingInt(entry -> entry.preset().from().isPresent() ? 0 : 1)
-                .thenComparing(entry -> -entry.preset().priority())
+                .thenComparing(entry -> entry.preset().priority(), Comparator.reverseOrder())
                 .thenComparing(Entry::id));
         for (int i = 0; i < loaded.size(); i++) {
             Preset a = loaded.get(i).preset();

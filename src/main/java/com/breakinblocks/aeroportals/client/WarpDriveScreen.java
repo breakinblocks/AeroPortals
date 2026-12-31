@@ -17,6 +17,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.Comparator;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -183,6 +184,7 @@ public final class WarpDriveScreen extends AbstractContainerScreen<WarpDriveMenu
         List<DriveStatus.Row> rows = new ArrayList<>(status.rows());
         status.notice().filter(notice -> rows.stream().noneMatch(row -> row.text().equals(notice)))
                 .ifPresent(notice -> rows.add(0, new DriveStatus.Row(notice, false)));
+        rows.sort(Comparator.comparing(DriveStatus.Row::met));
         for (DriveStatus.Row row : rows) {
             int room = (BUTTON_Y - 2 - y) / 9;
             if (room <= 0) break;

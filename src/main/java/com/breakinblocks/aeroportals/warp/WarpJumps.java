@@ -4,6 +4,7 @@ import com.breakinblocks.aeroportals.AeroPortals;
 import com.breakinblocks.aeroportals.api.SubLevelTransferEvent;
 import com.breakinblocks.aeroportals.portal.PortalTeleport;
 import com.breakinblocks.aeroportals.portal.TransferResult;
+import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -21,12 +22,13 @@ import java.util.UUID;
 
 @EventBusSubscriber(modid = AeroPortals.MOD_ID)
 public final class WarpJumps {
-    private static final String LABEL = "warp_drive";
+    public static final String LABEL = "warp_drive";
     private static final Set<WarpDrive> QUEUED = new LinkedHashSet<>();
     private static final List<Runnable> BLASTS = new ArrayList<>();
 
     private static UUID movingShip;
     private static BlockPos movingCore;
+    private static WarpDrive movingDrive;
 
     private WarpJumps() {}
 
@@ -46,6 +48,7 @@ public final class WarpJumps {
         BlockPos oldCore = drive.owner().getBlockPos();
         movingShip = trip.ship().getUniqueId();
         movingCore = oldCore;
+        movingDrive = drive;
         TransferResult result;
         try {
             result = PortalTeleport.warp(trip.source(), trip.ship(), trip.destination(), arrival, LABEL);
@@ -59,7 +62,12 @@ public final class WarpJumps {
         } finally {
             movingShip = null;
             movingCore = null;
+            movingDrive = null;
         }
+    }
+
+    public static void landingChosen(ServerSubLevel ship, Vec3 landing) {
+        if (movingDrive != null && ship.getUniqueId().equals(movingShip)) movingDrive.redirect(landing);
     }
 
     @SubscribeEvent

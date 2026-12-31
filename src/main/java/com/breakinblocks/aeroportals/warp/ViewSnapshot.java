@@ -1,6 +1,7 @@
 package com.breakinblocks.aeroportals.warp;
 
 import io.netty.buffer.Unpooled;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
@@ -13,9 +14,11 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.PalettedContainer;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -29,6 +32,9 @@ import java.util.zip.Inflater;
 
 public final class ViewSnapshot {
     private static final int MAX_BYTES = 1 << 26;
+    private static final int MAX_WIDTH = 13;
+    private static final int MAX_HEIGHT = 7;
+    private static final int SMALLEST_SECTION = 8;
 
     public final int chunkX;
     public final int sectionY;
@@ -104,7 +110,15 @@ public final class ViewSnapshot {
         }
     }
 
+    public static Vec3 origin(Vec3 centre) {
+        return Vec3.atLowerCornerOf(SectionPos.of(BlockPos.containing(centre)).origin());
+    }
+
     public static byte[] hideBuried(byte[] raw, Registry<Biome> biomes) {
+        return hideBuried(raw, biomes, Vec3.ZERO);
+    }
+
+    public static byte[] hideBuried(byte[] raw, Registry<Biome> biomes, Vec3 origin) {
         ViewSnapshot view = parse(raw, biomes);
         int wide = view.width * 16;
         int tall = view.height * 16;
@@ -118,26 +132,36 @@ public final class ViewSnapshot {
             }
         }
         BlockState filler = Blocks.STONE.defaultBlockState();
-        for (int y = 1; y < tall - 1; y++) {
-            for (int z = 1; z < wide - 1; z++) {
-                for (int x = 1; x < wide - 1; x++) {
-                    int at = (y * wide + z) * wide + x;
-                    if (solid.get(at) && solid.get(at - 1) && solid.get(at + 1) && solid.get(at - wide) && solid.get(at + wide)
-                            && solid.get(at - wide * wide) && solid.get(at + wide * wide)) {
+        int layer = wide * wide;
+        for (int y = 0; y < tall; y++) {
+            for (int z = 0; z < wide; z++) {
+                for (int x = 0; x < wide; x++) {
+                    int at = y * layer + z * wide + x;
+                    if (solid.get(at) && (x == 0 || solid.get(at - 1)) && (x == wide - 1 || solid.get(at + 1))
+                            && (z == 0 || solid.get(at - wide)) && (z == wide - 1 || solid.get(at + wide))
+                            && (y == 0 || solid.get(at - layer)) && (y == tall - 1 || solid.get(at + layer))) {
                         view.sections[view.index(x >> 4, y >> 4, z >> 4)].setBlockState(x & 15, y & 15, z & 15, filler, false);
                     }
                 }
             }
         }
         FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer(raw.length + 1024));
-        view.write(buffer);
+        for (int i = 0; i < view.sections.length; i++) view.sections[i] = withFreshPalette(view.sections[i]);
+        view.write(buffer, SectionPos.of(BlockPos.containing(origin)));
         return Arrays.copyOf(buffer.array(), buffer.readableBytes());
     }
 
-    private void write(FriendlyByteBuf buffer) {
-        buffer.writeVarInt(chunkX);
-        buffer.writeVarInt(sectionY);
-        buffer.writeVarInt(chunkZ);
+    private static LevelChunkSection withFreshPalette(LevelChunkSection section) {
+        PalettedContainer<BlockState> states = new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, Blocks.AIR.defaultBlockState(),
+                PalettedContainer.Strategy.SECTION_STATES);
+        for (int i = 0; i < 4096; i++) states.set(i & 15, i >> 8, i >> 4 & 15, section.getBlockState(i & 15, i >> 8, i >> 4 & 15));
+        return new LevelChunkSection(states, section.getBiomes());
+    }
+
+    private void write(FriendlyByteBuf buffer, SectionPos origin) {
+        buffer.writeVarInt(chunkX - origin.x());
+        buffer.writeVarInt(sectionY - origin.y());
+        buffer.writeVarInt(chunkZ - origin.z());
         buffer.writeVarInt(width);
         buffer.writeVarInt(height);
         buffer.writeInt(fogColour);
@@ -213,8 +237,15 @@ public final class ViewSnapshot {
 
     private static ViewSnapshot parse(byte[] raw, Registry<Biome> biomes) {
         FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.wrappedBuffer(raw));
-        ViewSnapshot view = new ViewSnapshot(buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(),
-                buffer.readVarInt(), buffer.readVarInt(), buffer.readInt(), buffer.readInt(),
+        int chunkX = buffer.readVarInt();
+        int sectionY = buffer.readVarInt();
+        int chunkZ = buffer.readVarInt();
+        int width = buffer.readVarInt();
+        int height = buffer.readVarInt();
+        if (width < 1 || width > MAX_WIDTH || height < 1 || height > MAX_HEIGHT || width * width * height * SMALLEST_SECTION > raw.length) {
+            throw new IllegalStateException("Destination copy has a bad size: " + width + " x " + height);
+        }
+        ViewSnapshot view = new ViewSnapshot(chunkX, sectionY, chunkZ, width, height, buffer.readInt(), buffer.readInt(),
                 buffer.readFloat(), buffer.readFloat());
         for (int i = 0; i < view.sections.length; i++) {
             LevelChunkSection section = new LevelChunkSection(biomes);
