@@ -1,5 +1,6 @@
 package com.breakinblocks.aeroportals.util;
 
+import com.breakinblocks.aeroportals.AeroPortals;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -26,7 +27,11 @@ public final class PortalBuilder {
                         BlockState expected = p != 0 ? Blocks.AIR.defaultBlockState()
                                 : i == -1 || i == rect.width() || j == -1 || j == rect.height()
                                 ? frame.defaultBlockState() : portal;
-                        if (!existing.equals(expected)) return false;
+                        if (!existing.equals(expected)) {
+                            AeroPortals.LOGGER.debug("[AeroPortals] cannot build a portal at {} in {}: {} at {} cannot be replaced",
+                                    rect.minCorner(), level.dimension().location(), existing.getBlock(), pos);
+                            return false;
+                        }
                     }
                 }
             }
@@ -45,7 +50,7 @@ public final class PortalBuilder {
 
     public static Plan plan(ServerLevel level, BlockPos requested, Direction.Axis axis, int width, int height,
                             Block frame, BlockState portal) {
-        int y = Mth.clamp(requested.getY(), level.getMinBuildHeight() + 5, level.getMaxBuildHeight() - height - 5);
+        int y = Mth.clamp(requested.getY(), level.getMinBuildHeight() + 6, level.getMaxBuildHeight() - height - 5);
         return new Plan(new PortalRect(new BlockPos(requested.getX(), y, requested.getZ()), axis, width, height), frame, portal);
     }
 
@@ -62,7 +67,7 @@ public final class PortalBuilder {
             int height,
             Block frameBlock,
             BlockState portalState) {
-        int safeMinY = level.getMinBuildHeight() + 5;
+        int safeMinY = level.getMinBuildHeight() + 6;
         int safeMaxY = level.getMaxBuildHeight() - height - 5;
         int y = Mth.clamp(requestedMinCorner.getY(), safeMinY, safeMaxY);
         BlockPos minCorner = new BlockPos(requestedMinCorner.getX(), y, requestedMinCorner.getZ());
