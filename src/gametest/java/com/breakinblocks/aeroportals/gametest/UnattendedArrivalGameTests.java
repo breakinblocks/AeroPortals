@@ -613,7 +613,7 @@ public class UnattendedArrivalGameTests {
                             component -> AeroPortals.LOGGER.info("[AeroPortals/test] recovery says: {}", component.getString()));
                     if (!started) helper.fail("recovery could not be started for a listed ship");
                 })
-                .thenIdle(60)
+                .thenExecuteFor(60, GameTestSupport::waitOneRealTick)
                 .thenExecute(() -> {
                     ServerSubLevel sub = (ServerSubLevel) dstContainer.getSubLevel(uuidRef[0]);
                     if (sub == null) {
