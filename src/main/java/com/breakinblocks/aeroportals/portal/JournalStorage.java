@@ -68,18 +68,25 @@ final class JournalStorage {
     static void verifyRetired(ServerLevel level, UUID uuid, GlobalSavedSubLevelPointer old,
                               GlobalSavedSubLevelPointer survivingPointer) throws IOException {
         if (old == null || old.equals(survivingPointer)) return;
+        boolean slotReused = survivingPointer != null && sharesSlot(old, survivingPointer);
         CompoundTag data = read(level, old);
-        if (data != null && (!data.hasUUID("uuid") || uuid.equals(data.getUUID("uuid")))) {
+        if (!slotReused && data != null && (!data.hasUUID("uuid") || uuid.equals(data.getUUID("uuid")))) {
             throw new IOException("Original source pointer still contains ship " + uuid);
         }
         CompoundTag chunk = readHoldingChunk(level, old.chunkPos());
-        if (chunk != null && data == null) {
+        if (chunk != null && (slotReused || data == null)) {
             for (int packed : chunk.getIntArray("pointers")) {
                 if (SavedSubLevelPointer.unpack(packed).equals(old.local())) {
                     throw new IOException("Source holding index still points to retired ship " + uuid);
                 }
             }
         }
+    }
+
+    private static boolean sharesSlot(GlobalSavedSubLevelPointer a, GlobalSavedSubLevelPointer b) {
+        return a.local().equals(b.local())
+                && a.chunkPos().getRegionX() == b.chunkPos().getRegionX()
+                && a.chunkPos().getRegionZ() == b.chunkPos().getRegionZ();
     }
 
     static ServerSubLevel loadExisting(ServerLevel level, UUID uuid) throws IOException {
