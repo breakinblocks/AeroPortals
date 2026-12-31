@@ -38,6 +38,8 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -152,6 +154,123 @@ public final class SameDimensionTransferGameTests {
                 .thenSucceed();
     }
 
+    @GameTest(batch = "sameDimension_dockedPairLocksAgainAfterEachTrip", template = "empty", timeoutTicks = 2400)
+    public static void sameDimension_dockedPairLocksAgainAfterEachTrip(GameTestHelper helper) {
+        GameTestSupport.isolate(helper);
+        Block connector = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("simulated:docking_connector"));
+        if (connector == Blocks.AIR) {
+            AeroPortals.LOGGER.info("[AeroPortals/test] SKIP docked trip: Simulated absent");
+            helper.succeed();
+            return;
+        }
+        ServerLevel level = helper.getLevel();
+        for (int x = 0; x <= 13; x++) {
+            for (int z = 4; z <= 10; z++) helper.setBlock(new BlockPos(x, 3, z), Blocks.STONE);
+        }
+        UUID a = assembleDock(helper, connector, new BlockPos(5, 5, 7), Direction.EAST).getUniqueId();
+        UUID b = assembleDock(helper, connector, new BlockPos(8, 5, 7), Direction.WEST).getUniqueId();
+        Vec3 firstStop = new Vec3(4000, 180, -4000);
+        Vec3 secondStop = new Vec3(-2500, 190, -900);
+
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    powerDock(level, ship(level, a));
+                    powerDock(level, ship(level, b));
+                })
+                .thenWaitUntil(() -> dock(helper, ship(level, a), ship(level, b)))
+                .thenIdle(5)
+                .thenExecute(() -> assertDocked(helper, level, "before the first trip", a, b))
+                .thenWaitUntil(() -> awaitArrivalChunks(helper, level, firstStop))
+                .thenExecute(() -> {
+                    PortalCooldown.clear();
+                    PortalTeleport.teleportToDimension(level, ship(level, a), level, firstStop, false, "test:docked");
+                    assertNear(helper, position(ship(level, a)), firstStop, "first docked ship");
+                })
+                .thenIdle(10)
+                .thenExecute(() -> assertDocked(helper, level, "after the first trip", a, b))
+                .thenWaitUntil(() -> awaitArrivalChunks(helper, level, secondStop))
+                .thenExecute(() -> {
+                    PortalCooldown.clear();
+                    PortalTeleport.teleportToDimension(level, ship(level, a), level, secondStop, false, "test:docked");
+                    assertNear(helper, position(ship(level, a)), secondStop, "first docked ship on the second trip");
+                })
+                .thenIdle(10)
+                .thenExecute(() -> assertDocked(helper, level, "after the second trip", a, b))
+                .thenSucceed();
+    }
+
+    private static ServerSubLevel assembleDock(GameTestHelper helper, Block connector, BlockPos local, Direction facing) {
+        List<BlockPos> blocks = new ArrayList<>();
+        blocks.add(helper.absolutePos(local));
+        helper.setBlock(local, connector.defaultBlockState().setValue(BlockStateProperties.FACING, facing));
+        for (int back = 0; back < 5; back++) {
+            for (int side = -2; side <= 2; side++) {
+                BlockPos deck = local.below().relative(facing.getOpposite(), back).relative(facing.getClockWise(), side);
+                helper.setBlock(deck, Blocks.OAK_PLANKS);
+                blocks.add(helper.absolutePos(deck));
+            }
+        }
+        BlockPos min = blocks.getFirst();
+        BlockPos max = min;
+        for (BlockPos pos : blocks) {
+            min = BlockPos.min(min, pos);
+            max = BlockPos.max(max, pos);
+        }
+        ServerSubLevel ship = SubLevelAssemblyHelper.assembleBlocks(helper.getLevel(), blocks.getFirst(), blocks,
+                new BoundingBox3i(min.getX() - 1, min.getY() - 1, min.getZ() - 1, max.getX() + 1, max.getY() + 1, max.getZ() + 1));
+        helper.assertTrue(ship != null, "Docking fixture assembly must succeed");
+        return ship;
+    }
+
+    private static void powerDock(ServerLevel level, ServerSubLevel ship) {
+        for (BlockEntity be : dockingConnectors(ship)) {
+            Direction facing = be.getBlockState().getValue(BlockStateProperties.FACING);
+            level.setBlockAndUpdate(be.getBlockPos().relative(facing.getOpposite()), Blocks.REDSTONE_BLOCK.defaultBlockState());
+        }
+    }
+
+    private static void dock(GameTestHelper helper, ServerSubLevel first, ServerSubLevel second) {
+        BlockEntity a = dockingConnectors(first).getFirst();
+        BlockEntity b = dockingConnectors(second).getFirst();
+        try {
+            for (BlockEntity connector : List.of(a, b)) {
+                helper.assertTrue((boolean) connector.getClass().getMethod("isExtended").invoke(connector),
+                        "The docking connectors must extend once powered");
+            }
+            a.getClass().getMethod("pairTo", a.getClass()).invoke(a, b);
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    private static List<BlockEntity> dockingConnectors(ServerSubLevel ship) {
+        List<BlockEntity> connectors = new ArrayList<>();
+        for (var holder : ship.getPlot().getLoadedChunks()) {
+            for (BlockEntity be : holder.getChunk().getBlockEntities().values()) {
+                if (be.getClass().getSimpleName().equals("DockingConnectorBlockEntity")) connectors.add(be);
+            }
+        }
+        return connectors;
+    }
+
+    private static void assertDocked(GameTestHelper helper, ServerLevel level, String when, UUID... ids) {
+        for (UUID id : ids) {
+            ServerSubLevel ship = ship(level, id);
+            helper.assertTrue(ship != null, "Both docked ships must exist " + when);
+            List<BlockEntity> connectors = dockingConnectors(ship);
+            helper.assertTrue(connectors.size() == 1, "Each docked ship must keep its connector " + when);
+            BlockEntity connector = connectors.getFirst();
+            try {
+                helper.assertTrue((boolean) connector.getClass().getMethod("isLocked").invoke(connector),
+                        "The docking connectors must be locked " + when + ": " + connector.getBlockState()
+                                + " " + connector.saveWithoutMetadata(level.registryAccess()));
+            } catch (ReflectiveOperationException ex) {
+                throw new IllegalStateException(ex);
+            }
+        }
+    }
+
     @GameTest(batch = "sameDimension_failedTripRestoresTheShip", template = "empty", timeoutTicks = 200)
     public static void sameDimension_failedTripRestoresTheShip(GameTestHelper helper) {
         GameTestSupport.isolate(helper);
@@ -193,6 +312,26 @@ public final class SameDimensionTransferGameTests {
         ServerSubLevel arrived = ship(level, id);
         helper.assertTrue(arrived != null && copies(level, id) == 1, "The ship must exist exactly once after a short hop");
         assertNear(helper, position(arrived), target, "ship after a short hop");
+        helper.succeed();
+    }
+
+    @GameTest(batch = "sameDimension_repeatTripsWithinOneRegionFinish", template = "empty", timeoutTicks = 200)
+    public static void sameDimension_repeatTripsWithinOneRegionFinish(GameTestHelper helper) {
+        GameTestSupport.isolate(helper);
+        ServerLevel level = helper.getLevel();
+        ServerSubLevel ship = assemble(helper, new BlockPos(7, 4, 7), Blocks.OBSIDIAN);
+        UUID id = ship.getUniqueId();
+        Vec3 east = new Vec3(51600, 180, 51500);
+        Vec3 west = new Vec3(51300, 180, 51500);
+        for (Vec3 stop : List.of(west, east, west, east)) {
+            PortalCooldown.clear();
+            PortalTeleport.teleportToDimension(level, ship(level, id), level, stop, false, "test:one-region");
+            ServerSubLevel arrived = ship(level, id);
+            helper.assertTrue(arrived != null && copies(level, id) == 1, "The ship must exist exactly once after each trip");
+            assertNear(helper, position(arrived), stop, "ship after a trip within one region");
+            helper.assertFalse(Files.exists(TeleportJournal.pendingDir(level.getServer()).resolve(id + ".nbt")),
+                    "A finished trip must not leave recovery data that blocks the next one");
+        }
         helper.succeed();
     }
 
